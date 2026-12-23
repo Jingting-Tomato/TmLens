@@ -2,12 +2,77 @@
 
 自托管的日志采集、解析、主机监控与安全告警平台。单二进制服务端、单二进制 Agent，覆盖 **Linux / Windows / macOS**，内置 Web 控制台与完整规则库，开箱即用。
 
-- **Web 控制台**：`https://<主机IP>:20443`（内置 HTTPS，首次访问需确认自签证书）
 - **默认管理员**：`admin` / `Admin@123.`（首次登录强制修改密码）
-- **syslog 接入端口**：`5514`（UDP/TCP，飞牛版）；Docker 默认 `514`，可通过 `TMLENS_SYSLOG_PORT` 修改
+- **Web 控制台（HTTPS）**：标准离线版默认 `https://<主机IP>`（端口 443，可改 `20443`）；Docker / 飞牛版 `https://<主机IP>:20443`
+- **syslog 接入端口**：标准离线版与 Docker 默认 `514`（UDP/TCP）；飞牛版 `5514`（UDP/TCP）
 - **当前版本**：`1.9.28`
 
 > 社区版永久免费，默认提供 50 个资产授权。商业授权仅由作者本人签发，联系邮箱：**wenkee@foxmail.com**。
+
+---
+
+## 下载安装（推荐标准版离线安装）
+
+所有安装包都发布在 **[Releases](https://github.com/Jingting-Tomato/TmLens/releases/latest)** 页面，无需自己构建。
+
+**推荐部署方式：标准版离线安装**（`tmlens_install_x86_v1.9.28.tar.gz`）—— 单机 Ubuntu 24.04 全新安装，所有组件（PostgreSQL 16、ClickHouse、Nginx、服务端、前端、六平台 Agent）全部随包，全程不联网，适合生产使用。
+
+| 安装包（v1.9.28） | 适用环境 | 大小 | 说明 |
+| --- | --- | --- | --- |
+| ⭐ [`tmlens_install_x86_v1.9.28.tar.gz`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_install_x86_v1.9.28.tar.gz) | Ubuntu 24.04 LTS x86_64 | 295 MB | **标准版离线安装（推荐）**：一键装完所有组件，含全部系统依赖、数据库与 Agent |
+| [`tmlens_upgrade_x86_v1.9.28.tar.gz`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_upgrade_x86_v1.9.28.tar.gz) | 标准离线安装版 | 44 MB | 原地升级包（保留数据），也可在平台「版本更新」中上传 |
+| [`tmlens_docker_full_x86_v1.9.28.tar.gz`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_docker_full_x86_v1.9.28.tar.gz) | 已装 Docker 的 Linux x86_64 | 301 MB | Docker 离线全套：TmLens + PostgreSQL + ClickHouse 镜像、compose 文件与一键启动脚本 |
+| [`tmlens_docker_image_x86_v1.9.28.tar.gz`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_docker_image_x86_v1.9.28.tar.gz) | 已有数据库的 Docker 环境 | 48 MB | 仅 TmLens 镜像（`docker load` 后配合自己的 compose 使用） |
+| [`tmlens_docker_compose_x86_v1.9.28.tar.gz`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_docker_compose_x86_v1.9.28.tar.gz) | 联网 Docker 环境 | 6 KB | compose 文件、Dockerfile 与部署文档（在线拉镜像 / 自建镜像） |
+| [`tmlens_fnos_x86_v1.9.28.fpk`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_fnos_x86_v1.9.28.fpk) | 飞牛 fnOS（x86_64） | 301 MB | 飞牛应用中心「手动安装」直接装，内置全部镜像 |
+| [`tmlens_1.9.28_checksums.txt`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_1.9.28_checksums.txt) | 全部 | 1 KB | SHA-256 校验文件，下载后 `sha256sum -c` 核对 |
+
+### 运行环境要求（请先核对）
+
+**标准版离线安装（推荐）**
+
+| 项目 | 最低要求 | 推荐配置 | 说明 |
+| --- | --- | --- | --- |
+| 操作系统 | Ubuntu 24.04 LTS Server x86_64 | 同左（全新最小化安装） | 需 systemd + netplan；仅适配 Ubuntu 24.04，其他发行版/版本未做适配 |
+| CPU | 2 核 | 4 核及以上 | 含日志解析、ClickHouse 写入与 nmap 扫描 |
+| 内存 | 4 GB | 8 GB 及以上 | 日志量大或主机多时建议 16 GB |
+| 磁盘 | 系统盘 20 GB + 数据盘 50 GB | 数据盘 100 GB 以上 | 程序约 2–3 GB；数据含 PostgreSQL、ClickHouse 明细、归档与备份，按日志量增长；数据目录可用空间低于 5 GiB 时安装脚本会告警 |
+| 网络 | 安装过程无需外网 | 固定内网 IP | 安装时自动配置网口（可设静态 IP 或 DHCP）；`install.sh` 会把网卡名规整为 `eth0`（`--no-rename` 可关闭） |
+| 权限 | root 或 sudo | — | 安装、升级、卸载均需 root |
+| 防火墙 | 放行 Web HTTPS 端口与 syslog 端口 | — | 默认 Web `443/tcp`（可用 `--https-port 20443`），syslog `514/udp`、`514/tcp`（可在 `/etc/loglens/server.env` 修改） |
+| 依赖 | 无 | — | PostgreSQL 16、ClickHouse 24.8、Nginx、ethtool、nmap 等全部随包，无需预装 |
+| 浏览器 | Chrome / Edge / Firefox 近两年版本 | — | 首次访问为自签 HTTPS 证书，需手动确认继续 |
+
+**Docker 离线全套 / 在线部署**
+
+| 项目 | 要求 |
+| --- | --- |
+| 操作系统 | Linux x86_64（Ubuntu 22.04/24.04、Debian 12 等） |
+| Docker | Docker Engine 20.10+ 且已安装 Compose v2（`docker compose version` 可用） |
+| CPU / 内存 | 2 核 4 GB 起；推荐 4 核 8 GB（轻量版 `lite` 可 2 核 4 GB） |
+| 磁盘 | 40 GB 以上（三个镜像约 1 GB，其余为数据与日志） |
+| 端口 | Web `20443/tcp`、syslog `514/udp` + `514/tcp`（可在 `.env` 改 `TMLENS_PORT`、`TMLENS_SYSLOG_PORT`） |
+| 外网 | 离线全套包不需要；在线 `--build` 方式需要能访问 Docker 镜像源与 npm/Go 模块代理 |
+
+**飞牛 fnOS**
+
+| 项目 | 要求 |
+| --- | --- |
+| 系统 | fnOS x86_64，已启用 Docker |
+| CPU / 内存 | 2 核 4 GB 起，推荐 8 GB 及以上 |
+| 磁盘 | 20 GB 以上可用空间（镜像约 1.2 GB） |
+| 端口 | Web `20443/tcp`（HTTPS）、syslog `5514/udp` + `5514/tcp` |
+| 其他 | 需与访问端同一局域网；应用会复用飞牛系统 HTTPS 证书 |
+
+**被监控主机（可选，安装 Agent 时）**
+
+| 项目 | 要求 |
+| --- | --- |
+| 支持系统 | Linux（amd64 / arm64）、Windows（amd64 / arm64）、macOS（amd64 / arm64） |
+| 网络 | 能访问 TmLens 服务端的 Web HTTPS 端口即可（Agent 默认 10 秒上报一次指标并采集日志） |
+| 权限 | Linux 安装需 root；Windows 需管理员；macOS 需 sudo |
+
+**装完后的统一访问方式**：账号 `admin`，密码 `Admin@123.`，首次登录强制改密；安装包内已包含 Agent 安装包，主机接入在控制台「资产 / 主机监控」一键下载或复制安装命令。
 
 ---
 
@@ -49,24 +114,62 @@
 
 ---
 
-## 快速开始
+## 部署方式
 
-### 方式一：Docker Compose（推荐）
+### 方式一：标准版离线安装（推荐，Ubuntu 24.04 x86_64）
 
-环境要求：Linux x86_64，Docker 20+ 与 Docker Compose v2，至少 2 核 4G 内存；构建镜像需要能访问 Docker 镜像源与 npm/Go 模块代理。
+适合生产环境、无外网服务器。一台全新的 Ubuntu 24.04 LTS Server x86_64 机器（物理机或虚拟机，2 核 4 GB 起，推荐 4 核 8 GB、数据盘 100 GB+），全程无需联网。
 
-**完整功能版（ClickHouse 日志后端，与离线安装版功能一致）：**
+```bash
+# 1. 下载并解压安装包（在 Releases 页面下载后拷贝到目标机）
+tar -xzf tmlens_install_x86_v1.9.28.tar.gz
+cd tmlens_install_x86_v1.9.28
+
+# 2. 交互安装（推荐，按提示回车即可）
+sudo bash install.sh
+
+# 或非交互安装
+sudo bash install.sh -y --iface eth0 --ip 192.168.1.10/24 --https-port 443
+```
+
+安装脚本会依次完成：校验系统并离线安装全部 deb 依赖（PostgreSQL 16、ClickHouse、Nginx、nmap、ethtool 等）→ 规整网卡名并配置网络 → 选择程序目录（默认 `/opt/loglens`）与数据目录（自动推荐空间最大的分区）→ 初始化数据库（随机生成数据库密码）→ 生成自签 HTTPS 证书 → 启动服务并自检。完整参数可用 `sudo bash install.sh --help` 查看：
+
+| 参数 | 说明 |
+| --- | --- |
+| `-y, --yes` | 全部使用默认值，不再询问 |
+| `--iface IFACE` | 默认网口（如 `eth0`） |
+| `--ip CIDR\|dhcp` | 默认网口地址（如 `10.0.0.28/24` 或 `dhcp`） |
+| `--install-dir DIR` | 程序安装目录（默认 `/opt/loglens`） |
+| `--data-dir DIR` | 数据目录（默认自动选可用空间最大的分区） |
+| `--https-port PORT` | Web 入口 HTTPS 端口（默认 `443`；443 被占用时用 `20443`） |
+| `--skip-network` | 完全跳过网络设置 |
+| `--no-rename` | 不立即把网卡改名为 `eth0/eth1`（重启生效） |
+
+- 安装完成后访问 `https://<主机IP>`（或你指定的 `--https-port`），用 `admin` / `Admin@123.` 登录并改密。
+- syslog 监听 `514/udp` 与 `514/tcp`（可在 `/etc/loglens/server.env` 改 `SYSLOG_UDP`、`SYSLOG_TCP`）。
+- 原地升级：`sudo bash update.sh /path/to/tmlens_install_x86_v<新版本>.tar.gz`（保留数据库与配置），或在平台「版本更新」上传 `tmlens_upgrade_x86_v<版本号>.tar.gz`。
+- 卸载：`sudo bash uninstall.sh`（默认保留数据；按提示输入 `dataclear` 清空全部数据）。
+
+> 如需自行构建安装包：在联网的 Ubuntu 24.04 x86_64 构建机执行 `VERSION=1.9.28 OUT_DIR=/data/tmlens-packages bash deploy/build_offline_package.sh`（会一并下载所需 deb 依赖）。
+
+### 方式二：Docker Compose
+
+适合已有 Docker 的 Linux 主机或 NAS。离线场景直接下载 `tmlens_docker_full_x86_v1.9.28.tar.gz`（含三个镜像），解压后：
+
+```bash
+tar -xzf tmlens_docker_full_x86_v1.9.28.tar.gz
+cd tmlens_docker_full_v1.9.28
+sudo bash start.sh          # 完整版（ClickHouse 日志后端，与标准离线版功能一致）
+sudo bash start.sh lite     # 轻量版（PostgreSQL 日志后端，适合 NAS / 低内存主机）
+```
+
+联网场景可 `git clone` 仓库后直接构建：
 
 ```bash
 git clone https://github.com/Jingting-Tomato/TmLens.git
 cd TmLens
-docker compose -f docker-compose.ch.yml up -d --build
-```
-
-**轻量版（PostgreSQL 日志后端，适合 NAS / 低内存主机）：**
-
-```bash
-docker compose up -d --build
+docker compose -f docker-compose.ch.yml up -d --build   # 完整版
+docker compose up -d --build                            # 轻量版
 ```
 
 启动后访问 `https://<主机IP>:20443`，用 `admin` / `Admin@123.` 登录并按提示改密。
@@ -94,17 +197,9 @@ TZ=Asia/Shanghai
 
 容器内已包含服务端、Web 前端和六平台 Agent 安装包，平台“下载 Agent / 主机升级”在容器环境中可直接使用。升级时更换镜像 tag 并重建容器即可，数据卷保留；`docker compose down` 不会删除数据卷，彻底清空需自行删除 `pgdata` / `chdata` / `lldata`。
 
-### 方式二：飞牛 fnOS 应用包
+### 方式三：飞牛 fnOS 应用包
 
-`deploy/fnos/tmlens/` 是飞牛 fnOS 应用模板工程，打包流程见 [`docs/DOCKER.md`](docs/DOCKER.md)。
-
-```bash
-cd deploy/fnos && bash build_fpk.sh
-```
-
-打包前需要把三个镜像包放到 `deploy/fnos/tmlens/app/docker/`：`tmlens-image.tar.gz`、`postgres-image.tar.gz`、`clickhouse-image.tar.gz`（本地 `docker save` 导出即可）。生成的 `.fpk` 为未签名调试包，在飞牛应用中心选择“手动安装”即可。
-
-飞牛版使用约定：
+直接下载 Releases 中的 `tmlens_fnos_x86_v1.9.28.fpk`，在飞牛「应用中心 → 手动安装」即可。快捷用法：
 
 - Web 入口：`https://<NAS_IP>:20443`（HTTPS），syslog 接入端口：**5514**（UDP/TCP）。
 - 默认管理员 `admin` / `Admin@123.`，首次登录强制改密。
@@ -112,28 +207,7 @@ cd deploy/fnos && bash build_fpk.sh
 - 飞牛版隐藏网络、时间与 SSH 设置，这些由飞牛系统统一管理；系统设置中只读展示访问入口。
 - **卸载应用会清空所有数据**（数据库、日志、归档与配置），重新安装为全新状态，请提前备份。
 
-### 方式三：离线安装包（Ubuntu 24.04 x86_64）
-
-适合无外网环境。先在联网的 Ubuntu 24.04 x86_64 构建机生成安装包（`deploy/build_offline_package.sh` 会一并下载所需系统 deb 依赖）：
-
-```bash
-VERSION=1.9.28 OUT_DIR=/data/tmlens-packages bash deploy/build_offline_package.sh
-# 生成 /data/tmlens-packages/tmlens_install_x86_v1.9.28.tar.gz（约 295 MB）
-```
-
-拷贝到目标机后安装：
-
-```bash
-tar -xzf tmlens_install_x86_v1.9.28.tar.gz
-cd tmlens_install_x86_v1.9.28
-sudo bash install.sh -y --iface eth0 --ip 192.168.1.10/24 --https-port 20443
-```
-
-- 安装包内置 PostgreSQL、ClickHouse、Nginx 及全部系统依赖，全程无需联网。
-- Web 默认监听 HTTPS 443，可用 `--https-port 20443` 指定其他端口。
-- syslog 监听 `514/udp` 与 `514/tcp`（可在 `/etc/loglens/server.env` 中改 `SYSLOG_UDP`、`SYSLOG_TCP`）。
-- 原地升级：`sudo bash update.sh <新安装包.tar.gz>`（保留数据库与配置）。
-- 卸载：`sudo bash uninstall.sh`（默认保留数据；`--purge` 同时删除数据）。
+`deploy/fnos/tmlens/` 是飞牛应用模板工程，如需自行打包（流程见 [`docs/DOCKER.md`](docs/DOCKER.md)）：把三个镜像包 `tmlens-image.tar.gz`、`postgres-image.tar.gz`、`clickhouse-image.tar.gz` 放到 `deploy/fnos/tmlens/app/docker/`，执行 `cd deploy/fnos && bash build_fpk.sh`。生成的 `.fpk` 为未签名调试包，在飞牛应用中心「手动安装」即可。
 
 ### 方式四：源码构建（裸机）
 
@@ -157,7 +231,7 @@ export LOGLENS_DATA_DIR=/data/loglens
 
 ### 接入主机
 
-登录平台后进入「资产管理 / 主机监控」，按向导下载对应平台 Agent 并复制一键安装命令即可；Agent 支持 Linux / Windows / macOS（amd64、arm64）。Agent 默认每 10 秒上报一次主机指标并持续采集日志。syslog 设备可直接把日志发到 `<主机IP>:5514`（Docker 默认 `514`）。
+登录平台后进入「资产管理 / 主机监控」，按向导下载对应平台 Agent 并复制一键安装命令即可；Agent 支持 Linux / Windows / macOS（amd64、arm64）。Agent 默认每 10 秒上报一次主机指标并持续采集日志。syslog 设备可直接把日志发到 `<主机IP>:514`（飞牛版 `5514`）。
 
 ---
 
@@ -182,11 +256,11 @@ TmLens/
 
 ## 常见问题
 
-- **访问 20443 提示证书错误**：首次启动使用自签证书，确认继续即可；生产环境建议替换为可信证书。
-- **端口冲突**：Docker 修改 `.env` 中的 `TMLENS_PORT` 或 `TMLENS_SYSLOG_PORT`；离线安装使用 `--https-port`。
+- **访问提示证书错误**：首次启动使用自签证书，确认继续即可；生产环境建议替换为可信证书（系统设置 → 访问与安全）。
+- **端口冲突**：标准离线安装使用 `--https-port 20443`；Docker 修改 `.env` 中的 `TMLENS_PORT` 或 `TMLENS_SYSLOG_PORT`；飞牛版固定 `20443`。
 - **忘了管理员密码**：在服务端执行 `tmlens config` 可查看配置与重置入口；容器环境可进入容器执行 `/app/loglens-server` 对应命令。
-- **升级**：Docker 替换镜像并重建容器；飞牛版安装新 `.fpk`；离线版执行 `update.sh`。
-- **卸载**：Docker 删除容器与数据卷；飞牛版在应用中心卸载会自动清空全部数据；离线版执行 `uninstall.sh --purge`。
+- **升级**：标准离线版执行 `update.sh`（或平台「版本更新」上传 upgrade 包）；Docker 替换镜像并重建容器；飞牛版安装新 `.fpk`。
+- **卸载**：标准离线版执行 `uninstall.sh`（按提示输入 `dataclear` 清数据）；Docker 删除容器与数据卷；飞牛版在应用中心卸载会自动清空全部数据。
 
 ---
 
