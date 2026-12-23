@@ -1,0 +1,19 @@
+#!/bin/bash
+# 安装回调：提前导入包内全部镜像，确保启动阶段完全离线。
+set -u
+APPDEST="${TRIM_APPDEST:-}"
+IMG_DIR="${APPDEST}/docker"
+[ -n "$APPDEST" ] || exit 0
+command -v docker >/dev/null 2>&1 || exit 0
+
+for pair in \
+  "postgres:16-alpine|postgres-image.tar.gz" \
+  "clickhouse/clickhouse-server:24.8-alpine|clickhouse-image.tar.gz" \
+  "tmlens/tmlens:1.9.20|tmlens-image.tar.gz"; do
+  ref="${pair%%|*}"
+  file="${IMG_DIR}/${pair##*|}"
+  if [ -f "$file" ]; then
+    docker load -i "$file" >/dev/null 2>&1 || true
+  fi
+done
+exit 0

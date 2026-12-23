@@ -1,0 +1,56 @@
+# TmLens Docker Compose（默认：PostgreSQL 日志后端，轻量，适合 NAS / 小规模）
+# 启动：docker compose up -d --build
+# 访问：https://<主机IP>:20443   管理员 admin / Admin@123.（首次登录强制改密）
+# 控制台直接提供 HTTPS（首次启动自动生成自签证书，持久化在数据卷 tls/ 目录；浏览器提示不受信任可继续或换正式证书）
+# 如需 ClickHouse 日志后端，改用：docker compose -f docker-compose.ch.yml up -d --build
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tmlens-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: loglens
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-loglens}
+      POSTGRES_DB: loglens
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U loglens -d loglens"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  tmlens:
+    image: tmlens/tmlens:1.9.28
+    build:
+      context: .
+      args:
+        VERSION: 1.9.28
+    container_name: tmlens
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${TMLENS_PORT:-20443}:8443"
+      - "${TMLENS_SYSLOG_PORT:-514}:514/udp"
+      - "${TMLENS_SYSLOG_PORT:-514}:514/tcp"
+    environment:
+      LOGLENS_DB_DSN: postgres://loglens:${POSTGRES_PASSWORD:-loglens}@postgres:5432/loglens?sslmode=disable
+      LOGLENS_DATA_DIR: /data/loglens
+      LOGLENS_LISTEN: 0.0.0.0:8080
+      LOGLENS_TLS_LISTEN: 0.0.0.0:8443
+      LOGLENS_HTTPS_PORT: "${TMLENS_PORT:-20443}"
+      LOGLENS_LOG_BACKEND: postgres
+      LOGLENS_RELEASE_DIR: /app/release
+      LOGLENS_SYSLOG_HOST_PORT: "${TMLENS_SYSLOG_PORT:-514}"
+      SYSLOG_UDP: 0.0.0.0:514
+      SYSLOG_TCP: 0.0.0.0:514
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - lldata:/data/loglens
+
+volumes:
+  pgdata:
+  lldata:

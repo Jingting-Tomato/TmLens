@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512" role="img" aria-label="TmLens mark">
+  <title>TmLens</title>
+  <defs>
+    <linearGradient id="tmlens-mark-disc" x1="10" y1="6" x2="118" y2="122" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2563EB"/>
+      <stop offset="0.55" stop-color="#1E8BEA"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+  </defs>
+
+  <circle cx="64" cy="64" r="58" fill="url(#tmlens-mark-disc)"/>
+  <path d="M36 35 H74 M36 93 H64" fill="none" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="7" stroke-linecap="round"/>
+  <path d="M29 64 H47 L55 50 L64 82 L74 46 L82 64 H99" fill="none" stroke="#FFFFFF" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

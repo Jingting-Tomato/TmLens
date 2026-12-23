@@ -1,0 +1,80 @@
+# TmLens 飞牛 fnOS 完整功能版（全部镜像内置于应用包，零外网依赖）
+# 由 cmd/main 管理生命周期；不使用 fnOS docker-project，避免安装阶段提前拉镜像。
+services:
+  postgres:
+    image: postgres:16-alpine
+    pull_policy: never
+    container_name: tmlens-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: loglens
+      POSTGRES_PASSWORD: loglens
+      POSTGRES_DB: loglens
+      TZ: ${TRIM_SYS_TIMEZONE:-Asia/Shanghai}
+    volumes:
+      - ${TRIM_PKGVAR}/pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U loglens -d loglens"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8-alpine
+    pull_policy: never
+    container_name: tmlens-clickhouse
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_DB: loglens
+      CLICKHOUSE_USER: default
+      CLICKHOUSE_PASSWORD: loglens
+      TZ: ${TRIM_SYS_TIMEZONE:-Asia/Shanghai}
+    volumes:
+      - ${TRIM_PKGVAR}/chdata:/var/lib/clickhouse
+    ulimits:
+      nofile:
+        soft: 262144
+        hard: 262144
+    healthcheck:
+      test: ["CMD", "clickhouse-client", "--query", "SELECT 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  tmlens:
+    image: tmlens/tmlens:1.9.28
+    pull_policy: never
+    container_name: tmlens
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+    ports:
+      # 宿主 20443 直接映射容器内 HTTPS 8443（浏览器访问 https://<NAS_IP>:20443）
+      - "${TRIM_SERVICE_PORT:-20443}:8443"
+      - "5514:514/udp"
+      - "5514:514/tcp"
+    environment:
+      LOGLENS_DB_DSN: postgres://loglens:loglens@postgres:5432/loglens?sslmode=disable
+      LOGLENS_DATA_DIR: /data/loglens
+      LOGLENS_LISTEN: 0.0.0.0:8080
+      LOGLENS_TLS_LISTEN: 0.0.0.0:8443
+      LOGLENS_HTTPS_PORT: "20443"
+      LOGLENS_LOG_BACKEND: clickhouse
+      LOGLENS_CLICKHOUSE_URL: http://default:loglens@clickhouse:8123
+      LOGLENS_CLICKHOUSE_DB: loglens
+      LOGLENS_RELEASE_DIR: /app/release
+      LOGLENS_FNOS: "1"
+      LOGLENS_SYSLOG_HOST_PORT: "5514"
+      # 复用飞牛自身的 HTTPS 证书：浏览器已对飞牛管理地址放行该证书，
+      # 20443 用同一张证书就不会再因自签证书被 iframe 拦掉。
+      LOGLENS_TLS_CERT: /run/fnos-tls/server.crt
+      LOGLENS_TLS_KEY: /run/fnos-tls/server.key
+      SYSLOG_UDP: 0.0.0.0:514
+      SYSLOG_TCP: 0.0.0.0:514
+      TZ: ${TRIM_SYS_TIMEZONE:-Asia/Shanghai}
+    volumes:
+      - ${TRIM_PKGVAR}/data:/data/loglens
+      - /usr/trim/nginx/conf:/run/fnos-tls:ro

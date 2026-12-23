@@ -1,0 +1,16 @@
+appname               = tmlens
+version               = 1.9.28
+display_name          = TmLens 日志分析与主机监控平台
+desc                  = TmLens 日志分析与主机监控平台：内置服务端、管理数据库、日志数据库与日志采集，安装即用，无需联网。<br/>支持日志采集与解析、主机监控、安全告警、事件中心、资产管理、配置备份与数据清理等功能。<br/>使用端口：Web 访问 20443（HTTPS），syslog 接入 5514（UDP/TCP）。<br/>默认管理员：admin / Admin@123.（首次登录需修改密码）。<br/>默认社区版提供 50 个资产授权，永久免费；商业合作请邮件联系 wenkee@foxmail.com。<br/>提示：卸载本应用会清空所有数据（数据库、日志与配置），请提前做好备份。
+platform              = x86
+source                = thirdparty
+maintainer            = 敬亭
+distributor           = 敬亭
+os_min_version        = 1.2.0
+desktop_uidir         = ui
+desktop_applaunchname = tmlens.Application
+service_port          = 20443
+checkport             = true
+ctl_stop              = true
+disable_authorization_path = true
+changelog             = 1.9.28：应用名称改为「TmLens 日志分析与主机监控平台」；重写应用介绍（使用端口、默认密码、社区版授权与卸载说明）；统一服务端、镜像、安装包与飞牛显示版本号；默认 HTTPS 20443、syslog 5514；卸载时清空全部数据；支持后续版本升级。

@@ -1,0 +1,12 @@
+#!/bin/bash
+# 卸载前：停止并移除容器与编排网络；数据在 uninstall_callback 中统一清理。
+set -u
+APPDEST="${TRIM_APPDEST:-}"
+COMPOSE_FILE="${APPDEST}/docker/docker-compose.yaml"
+if command -v docker >/dev/null 2>&1; then
+  if [ -f "$COMPOSE_FILE" ]; then
+    docker compose -p tmlens -f "$COMPOSE_FILE" down --remove-orphans --volumes >/dev/null 2>&1 || true
+  fi
+  docker rm -f tmlens tmlens-postgres tmlens-clickhouse >/dev/null 2>&1 || true
+fi
+exit 0

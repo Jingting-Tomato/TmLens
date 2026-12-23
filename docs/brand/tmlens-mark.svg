@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="512" height="512" role="img" aria-label="TmLens mark">
+  <defs>
+    <linearGradient id="tmlens-ring" x1="16" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2563EB"/>
+      <stop offset="0.55" stop-color="#1E8BEA"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 镜片：外环 -->
+  <circle cx="64" cy="64" r="47" fill="none" stroke="url(#tmlens-ring)" stroke-width="11"/>
+
+  <!-- 主机心跳：贯穿镜片的脉冲 -->
+  <path d="M26 66 H45 L53 49 L63 84 L73 42 L82 66 H102"
+        fill="none" stroke="#0B1730" stroke-width="9"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

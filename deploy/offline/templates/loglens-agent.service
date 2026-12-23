@@ -1,0 +1,14 @@
+[Unit]
+Description=TmLens Agent（主机采集）
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/opt/loglens/bin/loglens-agent -config /etc/loglens/agent.json
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+Alias=tmagent.service

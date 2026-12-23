@@ -1,0 +1,75 @@
+#!/bin/bash
+# TmLens 飞牛 fnOS 应用生命周期主控（离线完整版）
+# 由本脚本自行导入内置镜像并编排容器；不使用 docker-project，避免安装阶段联网拉镜像。
+set -u
+
+APPDEST="${TRIM_APPDEST:-}"
+PKGVAR="${TRIM_PKGVAR:-}"
+IMG_DIR="${APPDEST}/docker"
+COMPOSE_FILE="${IMG_DIR}/docker-compose.yaml"
+USER_LOG="${TRIM_TEMP_LOGFILE:-}"
+RUN_LOG="${PKGVAR:+${PKGVAR}/tmlens-fnos.log}"
+
+if [ -n "$RUN_LOG" ]; then
+  mkdir -p "$PKGVAR" 2>/dev/null || true
+else
+  RUN_LOG=/dev/null
+fi
+
+fail() {
+  if [ -n "$USER_LOG" ]; then echo "$1" > "$USER_LOG"; fi
+  echo "TmLens: $1" >&2
+  exit 1
+}
+
+ensure_image() {
+  local ref="$1" file="${IMG_DIR}/$2"
+  local marker="${PKGVAR}/.image-$2.sum"
+  local sum=""
+  if [ ! -f "$file" ]; then
+    if docker image inspect "$ref" >/dev/null 2>&1; then return 0; fi
+    fail "缺少内置镜像包 $2"
+  fi
+  sum=$(md5sum "$file" 2>/dev/null | awk '{print $1}')
+  # 应用版本号不变时镜像 tag 相同（如 tmlens:1.9.20），只按 tag 判断存在会一直用旧镜像。
+  # 用包内镜像文件的 md5 做标记：文件变了（或首次安装无标记）就重新 docker load。
+  if docker image inspect "$ref" >/dev/null 2>&1 && [ -n "$sum" ] && [ -f "$marker" ] \
+     && [ "$(cat "$marker" 2>/dev/null)" = "$sum" ]; then
+    return 0
+  fi
+  docker load -i "$file" >>"$RUN_LOG" 2>&1 || fail "导入内置镜像失败：$ref"
+  if [ -n "$sum" ]; then printf '%s\n' "$sum" > "$marker" 2>/dev/null || true; fi
+}
+
+compose() {
+  docker compose -p tmlens -f "$COMPOSE_FILE" "$@"
+}
+
+case "${1:-}" in
+start)
+  [ -n "$APPDEST" ] && [ -n "$PKGVAR" ] || fail "缺少飞牛应用环境变量 TRIM_APPDEST / TRIM_PKGVAR"
+  command -v docker >/dev/null 2>&1 || fail "未检测到 Docker，请先在飞牛中启用 Docker"
+  mkdir -p "$PKGVAR/data" "$PKGVAR/pgdata" "$PKGVAR/chdata" || fail "创建应用数据目录失败"
+  : > "$PKGVAR/.tmlens-app" 2>/dev/null || true
+  ensure_image "postgres:16-alpine" "postgres-image.tar.gz"
+  ensure_image "clickhouse/clickhouse-server:24.8-alpine" "clickhouse-image.tar.gz"
+  ensure_image "tmlens/tmlens:1.9.28" "tmlens-image.tar.gz"
+  compose up -d --no-build >>"$RUN_LOG" 2>&1 || fail "启动容器失败，详情见 ${RUN_LOG}"
+  # 包内镜像可能已换成新内容但沿用同一 tag；强制重建应用容器，确保运行的就是本次包里的版本。
+  compose up -d --no-build --force-recreate --no-deps tmlens >>"$RUN_LOG" 2>&1 \
+    || fail "重建 TmLens 容器失败，详情见 ${RUN_LOG}"
+  ;;
+stop)
+  [ -f "$COMPOSE_FILE" ] && compose stop >>"$RUN_LOG" 2>&1 || true
+  ;;
+status)
+  for c in tmlens-postgres tmlens-clickhouse tmlens; do
+    [ "$(docker inspect -f '{{.State.Running}}' "$c" 2>/dev/null)" = "true" ] || exit 3
+  done
+  exit 0
+  ;;
+*)
+  exit 1
+  ;;
+esac
+exit 0

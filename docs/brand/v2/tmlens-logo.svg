@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 372 128" width="1116" height="384" role="img" aria-label="TmLens">
+  <title>TmLens</title>
+  <defs>
+    <linearGradient id="tmlens-disc" x1="14" y1="10" x2="114" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2563EB"/>
+      <stop offset="0.55" stop-color="#1E8BEA"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+  </defs>
+
+  <style>
+    .word-tm { fill: #0B1730; }
+    .word-lens { fill: #2563EB; }
+    @media (prefers-color-scheme: dark) {
+      .word-tm { fill: #F4FAFF; }
+      .word-lens { fill: #60A5FA; }
+    }
+  </style>
+
+  <!-- 图形：渐变圆盘（镜头）+ 三行日志，中间一行是异常脉搏 -->
+  <g transform="translate(4 8) scale(0.875)">
+    <circle cx="64" cy="64" r="54" fill="url(#tmlens-disc)"/>
+    <path d="M36 35 H74 M36 93 H64" fill="none" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="7" stroke-linecap="round"/>
+    <path d="M29 64 H47 L55 50 L64 82 L74 46 L82 64 H99" fill="none" stroke="#FFFFFF" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- 英文名：自动随深浅模式切换颜色，无中文 -->
+  <text x="134" y="84"
+        font-family="'Avenir Next', 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif"
+        font-size="62" font-weight="700" letter-spacing="-1.5">
+    <tspan class="word-tm">Tm</tspan><tspan class="word-lens">Lens</tspan>
+  </text>
+</svg>

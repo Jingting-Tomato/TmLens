@@ -1,0 +1,13 @@
+{
+  ".url": {
+    "tmlens.Application": {
+      "title": "TmLens 日志分析与主机监控平台",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "https",
+      "port": "20443",
+      "url": "/",
+      "allUsers": true
+    }
+  }
+}

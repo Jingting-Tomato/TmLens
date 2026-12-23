@@ -1,0 +1,31 @@
+#!/bin/bash
+# 安装前：全新安装从干净状态开始。旧版卸载脚本不清理数据，先移除残留容器与 PKGVAR 业务数据。
+set -u
+APPDEST="${TRIM_APPDEST:-}"
+PKGVAR="${TRIM_PKGVAR:-}"
+COMPOSE_FILE="${APPDEST}/docker/docker-compose.yaml"
+
+if command -v docker >/dev/null 2>&1; then
+  if [ -f "$COMPOSE_FILE" ]; then
+    docker compose -p tmlens -f "$COMPOSE_FILE" down --remove-orphans --volumes >/dev/null 2>&1 || true
+  fi
+  docker rm -f tmlens tmlens-postgres tmlens-clickhouse >/dev/null 2>&1 || true
+fi
+
+# 只清理属于本应用的独立数据目录：路径含应用名，或目录内已有本应用的数据目录 / 标记，
+# 避免环境变量异常时误删其它目录。
+case "$PKGVAR" in
+  ""|"/"|".") ;;
+  */tmlens|*/tmlens/*)
+    if [ -d "$PKGVAR" ]; then
+      find "$PKGVAR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
+    fi
+    ;;
+  *)
+    if [ -f "$PKGVAR/.tmlens-app" ] || [ -d "$PKGVAR/pgdata" ] || [ -d "$PKGVAR/chdata" ]; then
+      find "$PKGVAR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
+    fi
+    ;;
+esac
+[ -n "$PKGVAR" ] && [ -d "$PKGVAR" ] && : > "$PKGVAR/.tmlens-app" 2>/dev/null || true
+exit 0

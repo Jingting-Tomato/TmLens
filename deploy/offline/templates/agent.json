@@ -1,0 +1,20 @@
+{
+  "server": "https://127.0.0.1:443",
+  "enroll_token": "",
+  "interval_sec": 10,
+  "heartbeat_sec": 30,
+  "log_paths": ["/var/log/syslog", "/var/log/auth.log", "/var/log/kern.log"],
+  "journal": { "enabled": false, "units": [] },
+  "windows_events": [],
+  "disk_mounts": [],
+  "interfaces": [],
+  "breaker": {
+    "enabled": true,
+    "cpu_pct": 90,
+    "mem_pct": 90,
+    "net_pct": 80,
+    "net_ref_mbps": 1000,
+    "hold_sec": 120,
+    "slow_sec": 30
+  }
+}

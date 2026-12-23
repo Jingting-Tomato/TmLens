@@ -1,0 +1,24 @@
+#!/bin/bash
+# 升级回调：导入新版内置镜像，容器由 cmd/main 在启动阶段重建。
+set -u
+APPDEST="${TRIM_APPDEST:-}"
+PKGVAR="${TRIM_PKGVAR:-}"
+IMG_DIR="${APPDEST}/docker"
+[ -n "$APPDEST" ] || exit 0
+command -v docker >/dev/null 2>&1 || exit 0
+
+for pair in \
+  "postgres:16-alpine|postgres-image.tar.gz" \
+  "clickhouse/clickhouse-server:24.8-alpine|clickhouse-image.tar.gz" \
+  "tmlens/tmlens:1.9.28|tmlens-image.tar.gz"; do
+  ref="${pair%%|*}"
+  name="${pair##*|}"
+  file="${IMG_DIR}/${name}"
+  if [ -f "$file" ]; then
+    docker load -i "$file" >/dev/null 2>&1 || true
+    if [ -n "$PKGVAR" ] && [ -d "$PKGVAR" ]; then
+      md5sum "$file" 2>/dev/null | awk '{print $1}' > "${PKGVAR}/.image-${name}.sum" 2>/dev/null || true
+    fi
+  fi
+done
+exit 0

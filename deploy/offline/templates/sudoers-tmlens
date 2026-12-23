@@ -1,0 +1,2 @@
+# 服务账号只被允许调用平台自带的受控系统脚本，不能执行任意命令。
+tmlens ALL=(root) NOPASSWD: /usr/local/bin/tmlens-sysops, /usr/local/bin/tmlens-netnames

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 432 128" width="1296" height="384" role="img" aria-label="TmLens 日志审计 · 主机监控（深色）">
+  <defs>
+    <linearGradient id="tmlens-d-ring" x1="12" y1="16" x2="106" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#5B97FF"/>
+      <stop offset="0.55" stop-color="#2FB7F0"/>
+      <stop offset="1" stop-color="#3BE8F0"/>
+    </linearGradient>
+    <linearGradient id="tmlens-d-word" x1="240" y1="30" x2="370" y2="78" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#60A5FA"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+  </defs>
+
+  <g transform="translate(2 8) scale(0.875)">
+    <circle cx="64" cy="64" r="47" fill="none" stroke="url(#tmlens-d-ring)" stroke-width="11"/>
+    <path d="M26 66 H45 L53 49 L63 84 L73 42 L82 66 H102"
+          fill="none" stroke="#F4FAFF" stroke-width="9"
+          stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <text x="132" y="76"
+        font-family="'Avenir Next', 'SF Pro Display', 'Helvetica Neue', Arial, sans-serif"
+        font-size="62" font-weight="700" letter-spacing="-1.5">
+    <tspan fill="#F4FAFF">Tm</tspan><tspan fill="url(#tmlens-d-word)">Lens</tspan>
+  </text>
+
+  <text x="134" y="104"
+        font-family="'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif"
+        font-size="15.5" font-weight="500" letter-spacing="3.4" fill="#93A4BF">日志审计 · 主机监控</text>
+</svg>

@@ -1,0 +1,36 @@
+#!/bin/bash
+# 卸载回调：彻底清理容器、镜像、网络与应用数据，重新安装为全新状态。
+set -u
+APPDEST="${TRIM_APPDEST:-}"
+PKGVAR="${TRIM_PKGVAR:-}"
+COMPOSE_FILE="${APPDEST}/docker/docker-compose.yaml"
+
+if command -v docker >/dev/null 2>&1; then
+  if [ -f "$COMPOSE_FILE" ]; then
+    docker compose -p tmlens -f "$COMPOSE_FILE" down --remove-orphans --volumes >/dev/null 2>&1 || true
+  fi
+  docker rm -f tmlens tmlens-postgres tmlens-clickhouse >/dev/null 2>&1 || true
+  docker network rm tmlens_default >/dev/null 2>&1 || true
+  # 不带 -f：只删除已无容器使用的镜像；若其它应用共享同名基础镜像会被 Docker 自动跳过。
+  for img in $(docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep -E '^tmlens/tmlens:' || true); do
+    docker rmi "$img" >/dev/null 2>&1 || true
+  done
+  docker rmi postgres:16-alpine clickhouse/clickhouse-server:24.8-alpine >/dev/null 2>&1 || true
+fi
+
+# 清理本应用独立数据目录（数据库、日志、归档、授权、标记与运行日志），保留目录本身交由飞牛管理。
+# 只清理确认属于 TmLens 的目录：路径含应用名，或目录内有本应用标记 / 数据库子目录。
+case "$PKGVAR" in
+  ""|"/"|".") ;;
+  */tmlens|*/tmlens/*)
+    if [ -d "$PKGVAR" ]; then
+      find "$PKGVAR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
+    fi
+    ;;
+  *)
+    if [ -f "$PKGVAR/.tmlens-app" ] || [ -d "$PKGVAR/pgdata" ] || [ -d "$PKGVAR/chdata" ]; then
+      find "$PKGVAR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
+    fi
+    ;;
+esac
+exit 0

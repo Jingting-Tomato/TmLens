@@ -1,0 +1,58 @@
+# 构建产物
+web/dist/
+*.exe
+*.dll
+*.so
+*.dylib
+/tmp/
+/bin/
+/loglens-server
+/loglens-agent
+cmd/licensegen/licensegen
+
+# 前端依赖
+web/node_modules/
+node_modules/
+web/.vite/
+*.tsbuildinfo
+
+# 运行时数据
+data/
+*.db
+*.wal
+*.shm
+*.log
+logs/
+/archive/
+
+# 密钥与授权（绝不入库）
+*.pem
+*.key
+keys/
+*.pub
+license.json
+*.env
+.env
+.env.*
+!*.env.example
+!deploy/offline/templates/server.env
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
+*~
+
+# 本地运维脚本（不随仓库发布；仓库根为 loglens/，父目录 tools/ 天然不在其中）
+deploy/*.local
+
+# 发布产物 / 打包缓存（不入库，避免仓库膨胀）
+dist-packages/
+deploy/fnos/tmlens/app/docker/*.tar.gz
+deploy/fnos/tmlens/*.fpk
+deploy/fnos/tmlens/app/docker/*.new
+deploy/fnos/tmlens/manifest.bak
+deploy/offline/*.tar.gz
+tools/bin/
