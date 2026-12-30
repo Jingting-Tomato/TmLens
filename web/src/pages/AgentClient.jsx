@@ -7,6 +7,7 @@ import {
   SafetyCertificateOutlined, GlobalOutlined, CheckCircleOutlined, CodeOutlined
 } from '@ant-design/icons'
 import CLIHints from '../components/CLIHints'
+import { BASE } from '../api'
 import HelpTip from '../components/HelpTip'
 
 const { Text } = Typography
@@ -14,7 +15,7 @@ const { Text } = Typography
 // 客户端（Agent）下载页：Windows / macOS / Linux 三平台，下载安装后默认上报到本服务器。
 // 分发接口（/install-agent.sh、/install-agent.ps1、/download/*）是公开的，无需登录态。
 export default function AgentClient() {
-  const base = window.location.origin
+  const base = window.location.origin + BASE
 
   const oneClick = (os) => window.open(
     `${base}/${os === 'windows' ? 'install-agent.ps1' : 'install-agent.sh'}`, '_blank')

@@ -66,6 +66,9 @@ type Server struct {
 	// Fnos 表示当前运行在飞牛 fnOS 应用包内：网络/时间/SSH 由飞牛系统接管，
 	// 界面隐藏这些入口，服务端也拒绝相应写操作。
 	Fnos bool
+	// PathPrefix 是统一网关子路径前缀（如 /app/tmlens）。非空时服务端会剥离该前缀、
+	// 并改写入口 HTML 中的资源地址与 window.__TM_BASE__，让同一份前端可挂在子路径下。
+	PathPrefix string
 	scanMu  sync.Mutex
 	// enrollMu 串行化「查重 + 授权额度校验 + 落库」，避免并发注册同时读到还有余额而突破上限。
 	enrollMu sync.Mutex
@@ -380,7 +383,82 @@ func (s *Server) Handler() http.Handler {
 
 	// ---- 前端静态资源 ----
 	mux.Handle("/", s.static())
-	return s.recoverer(s.withCORS(mux))
+	return withPathPrefix(s.PathPrefix, s.recoverer(s.withCORS(mux)))
+}
+
+type prefixCtxKey struct{}
+
+// prefixedReq 标记本次请求是从统一网关子路径进来的（需要按前缀渲染前端资源）。
+func prefixedReq(r *http.Request) bool {
+	v, _ := r.Context().Value(prefixCtxKey{}).(bool)
+	return v
+}
+
+// withPathPrefix 剥离统一网关前缀。直连端口（无前缀）的请求原样放行，
+// 这样同一实例直接访问 20443 仍按根路径工作，桌面图标走网关时自动适配子路径。
+func withPathPrefix(prefix string, next http.Handler) http.Handler {
+	p := strings.TrimRight(strings.TrimSpace(prefix), "/")
+	if p != "" && !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	if p == "" {
+		return next
+	}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := r.URL.Path
+		if path == p || strings.HasPrefix(path, p+"/") {
+			np := strings.TrimPrefix(path, p)
+			if np == "" {
+				np = "/"
+			}
+			r.URL.Path = np
+			if r.URL.RawPath != "" {
+				if strings.HasPrefix(r.URL.RawPath, p) {
+					r.URL.RawPath = strings.TrimPrefix(r.URL.RawPath, p)
+				} else {
+					r.URL.RawPath = ""
+				}
+			}
+			r = r.WithContext(context.WithValue(r.Context(), prefixCtxKey{}, true))
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// rewriteCSS 把样式里的绝对资源地址补上子路径前缀（如字体文件）。
+func (s *Server) rewriteCSS(raw []byte) []byte {
+	p := strings.TrimRight(strings.TrimSpace(s.PathPrefix), "/")
+	if p == "" {
+		return raw
+	}
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	out := strings.ReplaceAll(string(raw), "url(/assets/", "url("+p+"/assets/")
+	out = strings.ReplaceAll(out, "url(\"/assets/", "url(\""+p+"/assets/")
+	out = strings.ReplaceAll(out, "url('/assets/", "url('"+p+"/assets/")
+	return []byte(out)
+}
+
+// rewriteIndex 在子路径部署时为入口 HTML 注入前缀：静态资源加上前缀，
+// 并写入 window.__TM_BASE__ 供前端 API / 路由使用。
+func (s *Server) rewriteIndex(raw []byte) []byte {
+	p := strings.TrimRight(strings.TrimSpace(s.PathPrefix), "/")
+	if p == "" {
+		return raw
+	}
+	if !strings.HasPrefix(p, "/") {
+		p = "/" + p
+	}
+	html := strings.ReplaceAll(string(raw), `"/assets/`, `"`+p+`/assets/`)
+	q, _ := json.Marshal(p)
+	inject := `<script>window.__TM_BASE__=` + string(q) + `;</script>`
+	if i := strings.Index(html, "<head>"); i >= 0 {
+		html = html[:i+len("<head>")] + inject + html[i+len("<head>"):]
+	} else {
+		html = inject + html
+	}
+	return []byte(html)
 }
 
 // currentAssets 从打包的 index.html 中解析当前构建引用的 JS 与 CSS 路径。
@@ -464,6 +542,25 @@ func (s *Server) static() http.Handler {
 		// 入口页不缓存：每次刷新都拿最新的资源引用，避免旧 HTML 指向已删除的 hash 文件。
 		if p == "index.html" || r.URL.Path == "/" {
 			w.Header().Set("Cache-Control", "no-store")
+			b, e := fs.ReadFile(s.WebFS, "index.html")
+			if e != nil {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			if prefixedReq(r) {
+				b = s.rewriteIndex(b)
+			}
+			_, _ = w.Write(b)
+			return
+		}
+		// 子路径部署时 CSS 里的字体等 url(/assets/...) 也要补前缀。
+		if strings.HasSuffix(strings.ToLower(p), ".css") && prefixedReq(r) {
+			if b, e := fs.ReadFile(s.WebFS, p); e == nil {
+				w.Header().Set("Content-Type", "text/css; charset=utf-8")
+				_, _ = w.Write(s.rewriteCSS(b))
+				return
+			}
 		}
 		fileServer.ServeHTTP(w, r)
 	})

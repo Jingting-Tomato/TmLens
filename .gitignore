@@ -28,6 +28,8 @@ logs/
 # 密钥与授权（绝不入库）
 *.pem
 *.key
+*.crt
+*.csr
 keys/
 *.pub
 license.json

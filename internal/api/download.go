@@ -120,6 +120,14 @@ func publicBase(r *http.Request) string {
 			host = net.JoinHostPort(host, fwdPort)
 		}
 	}
+	// 统一网关子路径部署：只有从网关前缀进来的请求才需要把前缀带进脚本与下载链接；
+	// 直连 20443 的请求仍按根路径生成，避免链接落到不存在的路径。
+	if p := strings.TrimRight(strings.TrimSpace(os.Getenv("LOGLENS_PATH_PREFIX")), "/"); p != "" && prefixedReq(r) {
+		if !strings.HasPrefix(p, "/") {
+			p = "/" + p
+		}
+		return scheme + "://" + host + p
+	}
 	return scheme + "://" + host
 }
 

@@ -10,7 +10,7 @@ import {
   FolderOutlined, FolderOpenOutlined, ImportOutlined, ExportOutlined, DownloadOutlined, InboxOutlined,
   RightOutlined, DownOutlined
 } from '@ant-design/icons'
-import { api, getUser, getToken, fmtAgo, CATEGORY_LABEL, CATEGORY_TAG, TAG_LABEL, TAG_TAG, fieldLabel, eventLabel, FIELD_LABELS, setFieldLabels, LOG_LEVEL_LABEL, logToRisk, riskToLog } from '../api'
+import { api, BASE, getUser, getToken, fmtAgo, CATEGORY_LABEL, CATEGORY_TAG, TAG_LABEL, TAG_TAG, fieldLabel, eventLabel, FIELD_LABELS, setFieldLabels, LOG_LEVEL_LABEL, logToRisk, riskToLog } from '../api'
 import { DualLevelHelp, logFallbackHint } from '../components/LevelHelp'
 import { useI18n } from '../i18n'
 import { useSearchParams } from 'react-router-dom'
@@ -74,7 +74,7 @@ export default function ParserLibrary() {
 
   const downloadBundle = async (path, name) => {
     try {
-      const r = await fetch(`/api${path}`, { headers: { Authorization: `Bearer ${getToken()}` } })
+      const r = await fetch(`${BASE}/api${path}`, { headers: { Authorization: `Bearer ${getToken()}` } })
       if (!r.ok) throw new Error(`下载失败 ${r.status}`)
       const blob = await r.blob()
       const a = document.createElement('a')

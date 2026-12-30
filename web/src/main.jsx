@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { App as AntApp, theme as antdTheme } from 'antd'
 import App from './App'
+import { BASE } from './api'
 import { I18nProvider } from './i18n'
 // Inter 只覆盖西文与数字，中文继续用系统的苹方 / 微软雅黑：
 // 数字、IP、资产编号用 Inter 的等宽字形更清爽，中文不受影响。
@@ -67,7 +68,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <I18nProvider themes={{ light: THEME_LIGHT, dark: THEME_DARK }}>
       <AntApp>
-        <BrowserRouter>
+        <BrowserRouter basename={BASE || '/'}>
           <App />
         </BrowserRouter>
       </AntApp>

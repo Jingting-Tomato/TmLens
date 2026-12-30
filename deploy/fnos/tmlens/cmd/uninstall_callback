@@ -22,7 +22,7 @@ fi
 # 只清理确认属于 TmLens 的目录：路径含应用名，或目录内有本应用标记 / 数据库子目录。
 case "$PKGVAR" in
   ""|"/"|".") ;;
-  */tmlens|*/tmlens/*)
+  */tmlens|*/tmlens/*|*/com.jingting.tmlens|*/com.jingting.tmlens/*)
     if [ -d "$PKGVAR" ]; then
       find "$PKGVAR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
     fi

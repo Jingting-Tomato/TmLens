@@ -1,3 +1,6 @@
+// 统一网关子路径部署（飞牛版 /app/tmlens）时由服务端注入；独立部署为空串。
+export const BASE = (typeof window !== 'undefined' && window.__TM_BASE__) || ''
+
 const TOKEN_KEY = 'loglens_token'
 const USER_KEY = 'loglens_user'
 
@@ -28,7 +31,7 @@ export async function api(path, { method = 'GET', body, params, silent401 = fals
   const headers = { 'Content-Type': 'application/json' }
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
-  const res = await fetch(`/api${path}${qs(params)}`, {
+  const res = await fetch(`${BASE}/api${path}${qs(params)}`, {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body)
@@ -37,7 +40,7 @@ export async function api(path, { method = 'GET', body, params, silent401 = fals
   if (res.status === 401) {
     if (!silent401) {
       clearSession()
-      if (!location.pathname.startsWith('/login')) location.href = '/login'
+      if (!location.pathname.startsWith(BASE + '/login')) location.href = BASE + '/login'
     }
     let d401 = null
     try { d401 = text401 ? JSON.parse(text401) : null } catch { d401 = null }
@@ -59,10 +62,10 @@ export async function apiDownload(path, fallbackName = 'download') {
   const headers = {}
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
-  const res = await fetch(`/api${path}`, { headers })
+  const res = await fetch(`${BASE}/api${path}`, { headers })
   if (res.status === 401) {
     clearSession()
-    if (!location.pathname.startsWith('/login')) location.href = '/login'
+    if (!location.pathname.startsWith(BASE + '/login')) location.href = BASE + '/login'
     throw new Error('登录已过期')
   }
   if (!res.ok) {
@@ -96,10 +99,10 @@ export async function apiUpload(path, file, extra = {}) {
   const headers = {}
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
-  const res = await fetch(`/api${path}`, { method: 'POST', headers, body: fd })
+  const res = await fetch(`${BASE}/api${path}`, { method: 'POST', headers, body: fd })
   if (res.status === 401) {
     clearSession()
-    if (!location.pathname.startsWith('/login')) location.href = '/login'
+    if (!location.pathname.startsWith(BASE + '/login')) location.href = BASE + '/login'
     throw new Error('登录已过期')
   }
   const text = await res.text()

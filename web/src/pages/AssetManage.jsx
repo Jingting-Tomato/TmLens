@@ -10,7 +10,7 @@ import {
   ExperimentOutlined, DeleteOutlined, CopyOutlined,
   FileSearchOutlined, DashboardOutlined, EditOutlined, CheckOutlined, SettingOutlined
 } from '@ant-design/icons'
-import { api, getToken, fmtAgo, copyText, CATEGORY_LABEL, CATEGORY_TAG, severityLabel, eventLabel } from '../api'
+import { api, BASE, getToken, fmtAgo, copyText, CATEGORY_LABEL, CATEGORY_TAG, severityLabel, eventLabel } from '../api'
 import AgentPanel from '../components/AgentPanel'
 import { useColumnPrefs, ResizableTitle } from '../components/ColumnTools'
 import { AssetIdent, IdentAuto, useCatalog, identOptions } from '../components/AssetIdentity'
@@ -308,7 +308,7 @@ export default function AssetManage() {
   // 导出走真实文件下载：直接拼 URL 会丢 Authorization，所以用 fetch 取 blob。
   const doExport = async () => {
     try {
-      const res = await fetch('/api/syslog/sources/export', {
+      const res = await fetch(`${BASE}/api/syslog/sources/export`, {
         headers: { Authorization: `Bearer ${getToken()}` }
       })
       if (!res.ok) throw new Error('导出失败')

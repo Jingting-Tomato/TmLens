@@ -70,6 +70,8 @@ func main() {
 		tlsListen  = flag.String("tls-listen", env("LOGLENS_TLS_LISTEN", ""), "HTTPS 监听地址（留空不启用，例如 0.0.0.0:8443）")
 		tlsCert    = flag.String("tls-cert", env("LOGLENS_TLS_CERT", ""), "HTTPS 证书路径（默认 数据目录/tls/server.crt）")
 		tlsKey     = flag.String("tls-key", env("LOGLENS_TLS_KEY", ""), "HTTPS 私钥路径（默认 数据目录/tls/server.key）")
+		unixSock   = flag.String("unix-socket", env("LOGLENS_UNIX_SOCKET", ""), "额外监听 Unix Socket 路径（飞牛统一网关转发用，留空不启用）")
+		pathPrefix = flag.String("path-prefix", env("LOGLENS_PATH_PREFIX", ""), "HTTP 子路径前缀（飞牛统一网关 /app/xxx，留空为根路径）")
 		showVer    = flag.Bool("version", false, "显示版本号")
 	)
 	flag.Parse()
@@ -374,9 +376,13 @@ func main() {
 	}
 
 	fnosMode := env("LOGLENS_FNOS", "") != "" && env("LOGLENS_FNOS", "") != "0" && env("LOGLENS_FNOS", "") != "false"
+	gwPrefix := strings.TrimRight(strings.TrimSpace(*pathPrefix), "/")
+	if gwPrefix != "" && !strings.HasPrefix(gwPrefix, "/") {
+		gwPrefix = "/" + gwPrefix
+	}
 	srv := &api.Server{
 		Store: st, Logs: logStore, Lic: lic, Engine: engine, Events: evEngine, Dispatcher: dispatcher,
-		Fnos: fnosMode, Scan: scan.New(), Syslog: sys,
+		Fnos: fnosMode, PathPrefix: gwPrefix, Scan: scan.New(), Syslog: sys,
 		Auth:  auth.New(jwtSecret, 12*time.Hour),
 		WebFS: web.FS(), Version: version, DataDir: *dataDir, StartedAt: time.Now(),
 		Backend: strings.ToLower(*logBackend),
@@ -551,9 +557,10 @@ func main() {
 		}
 	}()
 
+	handler := srv.Handler()
 	httpSrv := &http.Server{
 		Addr:              *listen,
-		Handler:           srv.Handler(),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       120 * time.Second,
 	}
@@ -569,7 +576,7 @@ func main() {
 	if tlsAddr != "" {
 		httpsSrv = &http.Server{
 			Addr:              tlsAddr,
-			Handler:           srv.Handler(),
+			Handler:           handler,
 			ReadHeaderTimeout: 10 * time.Second,
 			IdleTimeout:       120 * time.Second,
 		}
@@ -577,6 +584,26 @@ func main() {
 			log.Printf("HTTPS 服务监听 %s（证书 %s）", tlsAddr, tlsCertPath)
 			if err := httpsSrv.ListenAndServeTLS(tlsCertPath, tlsKeyPath); err != nil && err != http.ErrServerClosed {
 				log.Fatalf("HTTPS 服务异常退出: %v", err)
+			}
+		}()
+	}
+
+	// 飞牛统一网关：额外监听 Unix Socket（由 fnOS 网关校验登录态后转发），
+	// Socket 文件放在应用 target 目录下，权限放开给网关进程连接。
+	var unixSrv *http.Server
+	if sock := strings.TrimSpace(*unixSock); sock != "" {
+		_ = os.MkdirAll(filepath.Dir(sock), 0o755)
+		_ = os.Remove(sock)
+		ln, err := net.Listen("unix", sock)
+		if err != nil {
+			log.Fatalf("统一网关 Socket 监听失败（%s）: %v", sock, err)
+		}
+		_ = os.Chmod(sock, 0o666)
+		unixSrv = &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 120 * time.Second}
+		go func() {
+			log.Printf("统一网关 Socket 监听 %s（路径前缀 %s）", sock, gwPrefix)
+			if err := unixSrv.Serve(ln); err != nil && err != http.ErrServerClosed {
+				log.Printf("[warn] 统一网关 Socket 服务退出: %v", err)
 			}
 		}()
 	}
@@ -595,6 +622,9 @@ func main() {
 	_ = httpSrv.Shutdown(shutdownCtx)
 	if httpsSrv != nil {
 		_ = httpsSrv.Shutdown(shutdownCtx)
+	}
+	if unixSrv != nil {
+		_ = unixSrv.Shutdown(shutdownCtx)
 	}
 }
 

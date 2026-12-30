@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { BASE } from './api'
 
 // 当前发布通道标识（在平台版本号旁展示 Beta 标记）。
 export const RELEASE_CHANNEL = 'Beta'
@@ -19,7 +20,7 @@ let metaCache = null
 // 平台元信息（版本、授权、是否运行在飞牛 fnOS 应用包内等），只取一次。
 export function loadMeta() {
   if (!metaCache) {
-    metaCache = fetch('/api/meta')
+    metaCache = fetch(`${BASE}/api/meta`)
       .then((r) => (r.ok ? r.json() : {}))
       .then((d) => d || {})
       .catch(() => ({}))
@@ -29,7 +30,7 @@ export function loadMeta() {
 
 export function loadBrand() {
   if (!cache) {
-    cache = fetch('/api/meta')
+    cache = fetch(`${BASE}/api/meta`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => ({ ...DEFAULT_BRAND, ...((d && d.brand) || {}) }))
       .catch(() => DEFAULT_BRAND)

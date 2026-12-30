@@ -52,7 +52,7 @@ services:
       clickhouse:
         condition: service_healthy
     ports:
-      # 宿主 20443 直接映射容器内 HTTPS 8443（浏览器访问 https://<NAS_IP>:20443）
+      # 宿主 20443 直接映射容器内 HTTPS 8443（Agent / 直连访问；使用应用自签证书，不读取 NAS 系统证书）
       - "${TRIM_SERVICE_PORT:-20443}:8443"
       - "5514:514/udp"
       - "5514:514/tcp"
@@ -68,13 +68,14 @@ services:
       LOGLENS_RELEASE_DIR: /app/release
       LOGLENS_FNOS: "1"
       LOGLENS_SYSLOG_HOST_PORT: "5514"
-      # 复用飞牛自身的 HTTPS 证书：浏览器已对飞牛管理地址放行该证书，
-      # 20443 用同一张证书就不会再因自签证书被 iframe 拦掉。
-      LOGLENS_TLS_CERT: /run/fnos-tls/server.crt
-      LOGLENS_TLS_KEY: /run/fnos-tls/server.key
+      # 飞牛统一网关：桌面图标经平台 HTTPS 入口 /app/tmlens 转发到应用 Socket，
+      # 证书由飞牛平台托管，容器不接触 NAS 系统证书与私钥。
+      LOGLENS_PATH_PREFIX: "/app/tmlens"
+      LOGLENS_UNIX_SOCKET: /run/fnos/tmlens.sock
       SYSLOG_UDP: 0.0.0.0:514
       SYSLOG_TCP: 0.0.0.0:514
       TZ: ${TRIM_SYS_TIMEZONE:-Asia/Shanghai}
     volumes:
       - ${TRIM_PKGVAR}/data:/data/loglens
-      - /usr/trim/nginx/conf:/run/fnos-tls:ro
+      # 仅挂载应用自己的 target 目录，用于创建统一网关 Socket（不挂载任何 NAS 系统目录）
+      - ${TRIM_APPDEST}:/run/fnos

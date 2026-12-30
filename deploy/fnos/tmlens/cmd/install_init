@@ -16,7 +16,7 @@ fi
 # 避免环境变量异常时误删其它目录。
 case "$PKGVAR" in
   ""|"/"|".") ;;
-  */tmlens|*/tmlens/*)
+  */tmlens|*/tmlens/*|*/com.jingting.tmlens|*/com.jingting.tmlens/*)
     if [ -d "$PKGVAR" ]; then
       find "$PKGVAR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
     fi

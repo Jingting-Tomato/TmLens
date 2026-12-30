@@ -13,7 +13,7 @@ import {
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { api, apiDownload, fmtTime, fmtBytes, getUser, getToken, clearSession, editionLabel, editionShowCustomer } from '../api'
+import { api, apiDownload, BASE, fmtTime, fmtBytes, getUser, getToken, clearSession, editionLabel, editionShowCustomer } from '../api'
 import { resetBrand, loadMeta } from '../brand'
 import BrandMark from '../components/BrandMark'
 import HelpTip from '../components/HelpTip'
@@ -258,7 +258,7 @@ export function FactoryResetCard({ isAdmin }) {
       setResetOpen(false)
       message.success(r.message, 5)
       clearSession()
-      setTimeout(() => { window.location.href = '/login' }, 900)
+      setTimeout(() => { window.location.href = BASE + '/login' }, 900)
     } catch (e) {
       message.error(e.message)
       setBusy(false)
@@ -1657,7 +1657,7 @@ function ArchiveTab({ isAdmin }) {
 
   const download = async (a) => {
     try {
-      const res = await fetch(`/api/archives/${a.id}/download`, {
+      const res = await fetch(`${BASE}/api/archives/${a.id}/download`, {
         headers: { Authorization: `Bearer ${getToken()}` }
       })
       if (!res.ok) throw new Error('下载失败')

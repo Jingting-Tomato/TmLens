@@ -9,7 +9,7 @@ command -v docker >/dev/null 2>&1 || exit 0
 for pair in \
   "postgres:16-alpine|postgres-image.tar.gz" \
   "clickhouse/clickhouse-server:24.8-alpine|clickhouse-image.tar.gz" \
-  "tmlens/tmlens:1.9.20|tmlens-image.tar.gz"; do
+  "tmlens/tmlens:1.9.28|tmlens-image.tar.gz"; do
   ref="${pair%%|*}"
   file="${IMG_DIR}/${pair##*|}"
   if [ -f "$file" ]; then
