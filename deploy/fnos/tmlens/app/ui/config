@@ -4,6 +4,7 @@
       "title": "TmLens 日志分析与主机监控平台",
       "icon": "images/icon_{0}.png",
       "type": "iframe",
+      "protocol": "",
       "gatewayPrefix": "/app/com-jingting-tmlens",
       "gatewaySocket": "tmlens.sock",
       "url": "/app/com-jingting-tmlens/",

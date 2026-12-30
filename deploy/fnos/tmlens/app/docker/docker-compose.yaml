@@ -53,7 +53,7 @@ services:
         condition: service_healthy
     ports:
       # 宿主 20443 直接映射容器内 HTTPS 8443（Agent / 直连访问；使用应用自签证书，不读取 NAS 系统证书）
-      - "${TRIM_SERVICE_PORT:-20443}:8443"
+      - "20443:8443"
       - "5514:514/udp"
       - "5514:514/tcp"
     environment:
