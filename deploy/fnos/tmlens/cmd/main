@@ -1,7 +1,7 @@
 #!/bin/bash
 # TmLens 飞牛 fnOS 应用生命周期主控（离线完整版）
 # 由本脚本自行导入内置镜像并编排容器；不使用 docker-project，避免安装阶段联网拉镜像。
-set -u
+set -u -o pipefail
 
 APPDEST="${TRIM_APPDEST:-}"
 PKGVAR="${TRIM_PKGVAR:-}"
@@ -22,10 +22,61 @@ fail() {
   exit 1
 }
 
+log() {
+  printf '%s\n' "$1" >>"$RUN_LOG" 2>/dev/null || true
+}
+
+docker_ready() {
+  command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1
+}
+
+# 飞牛上 docker 命令可能存在但 Docker 服务尚未启动（首次使用 / 刚装完系统）。
+# 先尝试拉起服务并等待就绪；仍不可用时由调用方给出用户可执行的提示。
+ensure_docker() {
+  docker_ready && return 0
+  log "Docker 服务未就绪，尝试启动 docker 服务..."
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl start docker >/dev/null 2>&1 || true
+  fi
+  if [ -x /etc/init.d/docker ]; then
+    /etc/init.d/docker start >/dev/null 2>&1 || true
+  fi
+  i=0
+  while [ "$i" -lt 15 ]; do
+    docker_ready && return 0
+    sleep 1
+    i=$((i + 1))
+  done
+  return 1
+}
+
+friendly_reason() {
+  # $1 = docker load 原始输出；输出面向用户的一句话原因
+  local text="$1" line=""
+  if printf '%s' "$text" | grep -qiE 'cannot connect to the docker daemon|is the docker daemon running|connection refused|permission denied.*docker\.sock'; then
+    echo "Docker 服务未启动，请先在飞牛应用中心启用 Docker 后重试"
+    return
+  fi
+  if printf '%s' "$text" | grep -qiE 'no space left on device|disk quota exceeded'; then
+    echo "Docker 所在存储空间不足，请清理空间后重试"
+    return
+  fi
+  if printf '%s' "$text" | grep -qiE 'unexpected EOF|invalid tar header|unexpected eof|archive/tar'; then
+    echo "内置镜像包损坏或不完整，请重新下载安装包后再安装"
+    return
+  fi
+  line=$(printf '%s\n' "$text" | grep -v '^[[:space:]]*$' | tail -n 1 | tr -d '\r' | cut -c1-120)
+  if [ -n "$line" ]; then
+    echo "$line"
+  else
+    echo "未知错误，详情见 ${RUN_LOG}"
+  fi
+}
+
 ensure_image() {
   local ref="$1" file="${IMG_DIR}/$2"
   local marker="${PKGVAR}/.image-$2.sum"
-  local sum=""
+  local sum="" out="" out2="" rc=0 rc2=1 ok=0 reason=""
   if [ ! -f "$file" ]; then
     if docker image inspect "$ref" >/dev/null 2>&1; then return 0; fi
     fail "缺少内置镜像包 $2"
@@ -37,7 +88,32 @@ ensure_image() {
      && [ "$(cat "$marker" 2>/dev/null)" = "$sum" ]; then
     return 0
   fi
-  docker load -i "$file" >>"$RUN_LOG" 2>&1 || fail "导入内置镜像失败：$ref"
+  log "导入内置镜像：$ref ($2)"
+  out=$(docker load -i "$file" 2>&1)
+  rc=$?
+  [ -n "$out" ] && log "$out"
+  if [ "$rc" -eq 0 ] && docker image inspect "$ref" >/dev/null 2>&1; then
+    ok=1
+  else
+    # 兜底：部分旧版 Docker 直接读 gzip 包或 OCI 混合布局会失败，解压后以流式方式再导一次
+    if command -v gzip >/dev/null 2>&1 && gzip -t "$file" >/dev/null 2>&1; then
+      log "直接导入失败，尝试解压后流式导入：$ref"
+      out2=$(gzip -dc "$file" 2>/dev/null | docker load 2>&1)
+      rc2=$?
+      [ -n "$out2" ] && log "$out2"
+      if [ "$rc2" -eq 0 ] && docker image inspect "$ref" >/dev/null 2>&1; then
+        ok=1
+      fi
+    fi
+  fi
+  if [ "$ok" -ne 1 ]; then
+    reason=$(friendly_reason "$out")
+    case "$reason" in
+      Docker\ 服务未启动*|内置镜像包损坏*|Docker\ 所在存储空间不足*) ;;
+      *) [ -n "$out2" ] && reason=$(friendly_reason "$out2") ;;
+    esac
+    fail "导入内置镜像失败：$ref（${reason}）"
+  fi
   if [ -n "$sum" ]; then printf '%s\n' "$sum" > "$marker" 2>/dev/null || true; fi
 }
 
@@ -48,7 +124,10 @@ compose() {
 case "${1:-}" in
 start)
   [ -n "$APPDEST" ] && [ -n "$PKGVAR" ] || fail "缺少飞牛应用环境变量 TRIM_APPDEST / TRIM_PKGVAR"
-  command -v docker >/dev/null 2>&1 || fail "未检测到 Docker，请先在飞牛中启用 Docker"
+  command -v docker >/dev/null 2>&1 || fail "未检测到 Docker，请先在飞牛应用中心安装并启用 Docker"
+  if ! ensure_docker; then
+    fail "Docker 服务未启动：请先在飞牛应用中心安装并启用「Docker」，再重新启用本应用"
+  fi
   mkdir -p "$PKGVAR/data" "$PKGVAR/pgdata" "$PKGVAR/chdata" || fail "创建应用数据目录失败"
   : > "$PKGVAR/.tmlens-app" 2>/dev/null || true
   ensure_image "postgres:16-alpine" "postgres-image.tar.gz"

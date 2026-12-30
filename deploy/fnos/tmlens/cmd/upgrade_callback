@@ -1,11 +1,16 @@
 #!/bin/bash
-# 升级回调：导入新版内置镜像，容器由 cmd/main 在启动阶段重建。
-set -u
+# 升级回调：导入新版内置镜像并记录镜像包校验标记，容器由 cmd/main 在启动阶段重建。
+set -u -o pipefail
 APPDEST="${TRIM_APPDEST:-}"
 PKGVAR="${TRIM_PKGVAR:-}"
 IMG_DIR="${APPDEST}/docker"
 [ -n "$APPDEST" ] || exit 0
 command -v docker >/dev/null 2>&1 || exit 0
+docker info >/dev/null 2>&1 || {
+  command -v systemctl >/dev/null 2>&1 && systemctl start docker >/dev/null 2>&1 || true
+  sleep 2
+}
+docker info >/dev/null 2>&1 || exit 0
 
 for pair in \
   "postgres:16-alpine|postgres-image.tar.gz" \
@@ -14,11 +19,15 @@ for pair in \
   ref="${pair%%|*}"
   name="${pair##*|}"
   file="${IMG_DIR}/${name}"
-  if [ -f "$file" ]; then
-    docker load -i "$file" >/dev/null 2>&1 || true
-    if [ -n "$PKGVAR" ] && [ -d "$PKGVAR" ]; then
-      md5sum "$file" 2>/dev/null | awk '{print $1}' > "${PKGVAR}/.image-${name}.sum" 2>/dev/null || true
-    fi
+  [ -f "$file" ] || continue
+  ok=0
+  if docker load -i "$file" >/dev/null 2>&1; then
+    ok=1
+  elif command -v gzip >/dev/null 2>&1 && gzip -dc "$file" 2>/dev/null | docker load >/dev/null 2>&1; then
+    ok=1
+  fi
+  if [ "$ok" -eq 1 ] && [ -n "$PKGVAR" ] && [ -d "$PKGVAR" ]; then
+    md5sum "$file" 2>/dev/null | awk '{print $1}' > "${PKGVAR}/.image-${name}.sum" 2>/dev/null || true
   fi
 done
 exit 0

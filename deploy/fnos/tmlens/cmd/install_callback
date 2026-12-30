@@ -1,19 +1,33 @@
 #!/bin/bash
-# 安装回调：提前导入包内全部镜像，确保启动阶段完全离线。
-set -u
+# 安装回调：提前导入包内全部镜像，确保启动阶段完全离线、跳过重复导入。
+set -u -o pipefail
 APPDEST="${TRIM_APPDEST:-}"
+PKGVAR="${TRIM_PKGVAR:-}"
 IMG_DIR="${APPDEST}/docker"
 [ -n "$APPDEST" ] || exit 0
 command -v docker >/dev/null 2>&1 || exit 0
+docker info >/dev/null 2>&1 || {
+  command -v systemctl >/dev/null 2>&1 && systemctl start docker >/dev/null 2>&1 || true
+  sleep 2
+}
+docker info >/dev/null 2>&1 || exit 0
 
 for pair in \
   "postgres:16-alpine|postgres-image.tar.gz" \
   "clickhouse/clickhouse-server:24.8-alpine|clickhouse-image.tar.gz" \
   "tmlens/tmlens:1.9.28|tmlens-image.tar.gz"; do
   ref="${pair%%|*}"
-  file="${IMG_DIR}/${pair##*|}"
-  if [ -f "$file" ]; then
-    docker load -i "$file" >/dev/null 2>&1 || true
+  name="${pair##*|}"
+  file="${IMG_DIR}/${name}"
+  [ -f "$file" ] || continue
+  ok=0
+  if docker load -i "$file" >/dev/null 2>&1; then
+    ok=1
+  elif command -v gzip >/dev/null 2>&1 && gzip -dc "$file" 2>/dev/null | docker load >/dev/null 2>&1; then
+    ok=1
+  fi
+  if [ "$ok" -eq 1 ] && [ -n "$PKGVAR" ] && [ -d "$PKGVAR" ]; then
+    md5sum "$file" 2>/dev/null | awk '{print $1}' > "${PKGVAR}/.image-${name}.sum" 2>/dev/null || true
   fi
 done
 exit 0
