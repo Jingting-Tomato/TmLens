@@ -79,3 +79,11 @@ services:
       - ${TRIM_PKGVAR}/data:/data/loglens
       # 仅挂载应用自己的 target 目录，用于创建统一网关 Socket（不挂载任何 NAS 系统目录）
       - ${TRIM_APPDEST}:/run/fnos
+
+# 复用飞牛系统内置网络 trim-default（用户态 bridge，自带服务名 DNS 解析），
+# 不再由 Compose 新建 tmlens_default 自定义 bridge，避免额外占用 172.x 网段。
+networks:
+  default:
+    name: trim-default
+    external: true
+

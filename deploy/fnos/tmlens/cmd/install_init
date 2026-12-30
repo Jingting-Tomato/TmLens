@@ -10,22 +10,32 @@ if command -v docker >/dev/null 2>&1; then
     docker compose -p tmlens -f "$COMPOSE_FILE" down --remove-orphans --volumes >/dev/null 2>&1 || true
   fi
   docker rm -f tmlens tmlens-postgres tmlens-clickhouse >/dev/null 2>&1 || true
+  docker network rm tmlens_default >/dev/null 2>&1 || true
 fi
 
-# 只清理属于本应用的独立数据目录：路径含应用名，或目录内已有本应用的数据目录 / 标记，
-# 避免环境变量异常时误删其它目录。
-case "$PKGVAR" in
-  ""|"/"|".") ;;
-  */tmlens|*/tmlens/*|*/com.jingting.tmlens|*/com.jingting.tmlens/*)
-    if [ -d "$PKGVAR" ]; then
-      find "$PKGVAR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
-    fi
-    ;;
-  *)
-    if [ -f "$PKGVAR/.tmlens-app" ] || [ -d "$PKGVAR/pgdata" ] || [ -d "$PKGVAR/chdata" ]; then
-      find "$PKGVAR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
-    fi
-    ;;
-esac
+# 清理本应用独立数据目录。数据文件由容器内用户（postgres/clickhouse/root）写入，
+# 应用以包用户运行时未必能直接删除，先借用包内镜像以容器内 root 清理，再用当前用户兜底。
+# 只处理确认属于 TmLens 的目录：路径含应用名，或目录内有本应用标记 / 数据库子目录。
+clean_pkgvar() {
+  [ -n "$PKGVAR" ] && [ -d "$PKGVAR" ] || return 0
+  case "$PKGVAR" in
+    ""|"/"|".") return 0 ;;
+    */tmlens|*/tmlens/*|*/com.jingting.tmlens|*/com.jingting.tmlens/*) ;;
+    *)
+      [ -f "$PKGVAR/.tmlens-app" ] || [ -d "$PKGVAR/pgdata" ] || [ -d "$PKGVAR/chdata" ] || return 0
+      ;;
+  esac
+  if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+    for img in postgres:16-alpine clickhouse/clickhouse-server:24.8-alpine tmlens/tmlens:1.9.28; do
+      if docker image inspect "$img" >/dev/null 2>&1; then
+        docker run --rm --network none --user 0:0 -v "$PKGVAR":/cleanup --entrypoint /bin/sh "$img" \
+          -c 'find /cleanup -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +' >/dev/null 2>&1 || true
+        break
+      fi
+    done
+  fi
+  find "$PKGVAR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
+}
+clean_pkgvar
 [ -n "$PKGVAR" ] && [ -d "$PKGVAR" ] && : > "$PKGVAR/.tmlens-app" 2>/dev/null || true
 exit 0

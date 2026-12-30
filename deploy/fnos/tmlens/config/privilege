@@ -1,5 +1,8 @@
 {
   "defaults": {
-    "run-as": "root"
-  }
+    "run-as": "package"
+  },
+  "username": "tmlens",
+  "groupname": "tmlens",
+  "join-groups": ["docker"]
 }

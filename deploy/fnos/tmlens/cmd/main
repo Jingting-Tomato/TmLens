@@ -117,6 +117,14 @@ ensure_image() {
   if [ -n "$sum" ]; then printf '%s\n' "$sum" > "$marker" 2>/dev/null || true; fi
 }
 
+# 复用飞牛系统网络 trim-default，不新建额外的自定义 bridge 网段。
+# 若新机尚未创建该网络，则按系统同名创建一次（所有应用共享）。
+ensure_network() {
+  docker network inspect trim-default >/dev/null 2>&1 && return 0
+  log "创建飞牛系统网络 trim-default"
+  docker network create --driver bridge trim-default >>"$RUN_LOG" 2>&1
+}
+
 compose() {
   docker compose -p tmlens -f "$COMPOSE_FILE" "$@"
 }
@@ -128,6 +136,7 @@ start)
   if ! ensure_docker; then
     fail "Docker 服务未启动：请先在飞牛应用中心安装并启用「Docker」，再重新启用本应用"
   fi
+  ensure_network || fail "无法准备飞牛系统网络 trim-default，详情见 ${RUN_LOG}"
   mkdir -p "$PKGVAR/data" "$PKGVAR/pgdata" "$PKGVAR/chdata" || fail "创建应用数据目录失败"
   : > "$PKGVAR/.tmlens-app" 2>/dev/null || true
   ensure_image "postgres:16-alpine" "postgres-image.tar.gz"
@@ -137,6 +146,8 @@ start)
   # 包内镜像可能已换成新内容但沿用同一 tag；强制重建应用容器，确保运行的就是本次包里的版本。
   compose up -d --no-build --force-recreate --no-deps tmlens >>"$RUN_LOG" 2>&1 \
     || fail "重建 TmLens 容器失败，详情见 ${RUN_LOG}"
+  # 兼容旧版本：应用已迁移到 trim-default，旧的自定义网络若已空闲则清理。
+  docker network rm tmlens_default >/dev/null 2>&1 || true
   ;;
 stop)
   [ -f "$COMPOSE_FILE" ] && compose stop >>"$RUN_LOG" 2>&1 || true
