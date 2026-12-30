@@ -232,7 +232,7 @@ TZ=Asia/Shanghai
 
 直接下载 Releases 中的 `tmlens_fnos_x86_v1.9.28.fpk`，在飞牛「应用中心 → 手动安装」即可。快捷用法：
 
-- Web 入口：飞牛桌面应用图标直接打开（统一网关 HTTPS，路径 `/app/tmlens`，无需额外证书）；也可直连 `https://<NAS_IP>:20443`（应用自签证书）。syslog 接入端口：**5514**（UDP/TCP）。
+- Web 入口：飞牛桌面应用图标直接打开（统一网关 HTTPS，路径 `/app/com-jingting-tmlens`，无需额外证书）；也可直连 `https://<NAS_IP>:20443`（应用自签证书）。syslog 接入端口：**5514**（UDP/TCP）。
 - 默认管理员 `admin` / `Admin@123.`，首次登录强制改密。
 - 桌面入口走**飞牛统一网关**（平台托管 HTTPS 证书，经应用自己的 Unix Socket 转发），不挂载 NAS 系统目录、不读取系统证书与私钥；`20443` 仅用于 Agent 直连与备用访问。
 - 飞牛版隐藏网络、时间与 SSH 设置，这些由飞牛系统统一管理；系统设置中只读展示访问入口。

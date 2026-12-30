@@ -68,9 +68,9 @@ services:
       LOGLENS_RELEASE_DIR: /app/release
       LOGLENS_FNOS: "1"
       LOGLENS_SYSLOG_HOST_PORT: "5514"
-      # 飞牛统一网关：桌面图标经平台 HTTPS 入口 /app/tmlens 转发到应用 Socket，
+      # 飞牛统一网关：桌面图标经平台 HTTPS 入口 /app/com-jingting-tmlens 转发到应用 Socket，
       # 证书由飞牛平台托管，容器不接触 NAS 系统证书与私钥。
-      LOGLENS_PATH_PREFIX: "/app/tmlens"
+      LOGLENS_PATH_PREFIX: "/app/com-jingting-tmlens"
       LOGLENS_UNIX_SOCKET: /run/fnos/tmlens.sock
       SYSLOG_UDP: 0.0.0.0:514
       SYSLOG_TCP: 0.0.0.0:514

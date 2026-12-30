@@ -4,9 +4,9 @@
       "title": "TmLens 日志分析与主机监控平台",
       "icon": "images/icon_{0}.png",
       "type": "iframe",
-      "gatewayPrefix": "/app/tmlens",
+      "gatewayPrefix": "/app/com-jingting-tmlens",
       "gatewaySocket": "tmlens.sock",
-      "url": "/app/tmlens/",
+      "url": "/app/com-jingting-tmlens/",
       "allUsers": true
     }
   }

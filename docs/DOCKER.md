@@ -79,7 +79,7 @@ docker compose -f docker-compose.ch.yml up -d   # 或 docker compose up -d（轻
 
 1. 打开 fnOS Web 管理界面 → 应用中心 → 手动安装，选择 `tmlens_fnos_x86_v1.9.28.fpk`；
 2. 安装时会导入包内自带的三个镜像，无需设备联网拉取；
-3. 启动应用，从飞牛桌面/应用中心图标直接打开（统一网关 HTTPS，路径 `/app/tmlens`，由飞牛平台托管证书）；直连 `https://<NAS_IP>:20443` 使用应用自签证书，供 Agent 与备用访问；
+3. 启动应用，从飞牛桌面/应用中心图标直接打开（统一网关 HTTPS，路径 `/app/com-jingting-tmlens`，由飞牛平台托管证书）；直连 `https://<NAS_IP>:20443` 使用应用自签证书，供 Agent 与备用访问；
 4. 默认管理员 `admin` / `Admin@123.`，首次登录强制改密；
 5. syslog 映射在宿主机 `5514/udp`、`5514/tcp`，设备配置 syslog 服务器时填 NAS 地址和 `5514`。
 
@@ -91,7 +91,7 @@ docker compose -f docker-compose.ch.yml up -d   # 或 docker compose up -d（轻
 - 运行日志：`${TRIM_PKGVAR}/tmlens-fnos.log`
 - 卸载应用会停止并移除容器、网络与内置镜像，并彻底删除上述数据目录（重新安装为全新状态，管理员恢复为 `admin` / `Admin@123.`）。
 - 飞牛版服务端以 `LOGLENS_FNOS=1` 运行：系统设置内只展示 HTTPS 20443 访问入口，网络、时间、SSH、端口与证书均由飞牛系统统一管理，应用内不提供修改。
-- 桌面入口通过飞牛统一网关暴露：`app/ui/config` 声明 `gatewayPrefix=/app/tmlens`、`gatewaySocket=tmlens.sock`，compose 仅挂载 `${TRIM_APPDEST}` 用于创建 Socket（`LOGLENS_PATH_PREFIX`、`LOGLENS_UNIX_SOCKET`），服务端同时监听该 Unix Socket 并在收到网关前缀请求时剥离前缀、重写入口资源地址。
+- 桌面入口通过飞牛统一网关暴露：`app/ui/config` 声明 `gatewayPrefix=/app/com-jingting-tmlens`、`gatewaySocket=tmlens.sock`，compose 仅挂载 `${TRIM_APPDEST}` 用于创建 Socket（`LOGLENS_PATH_PREFIX`、`LOGLENS_UNIX_SOCKET`），服务端同时监听该 Unix Socket 并在收到网关前缀请求时剥离前缀、重写入口资源地址。
 
 ### 重新打包
 
