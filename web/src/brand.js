@@ -17,6 +17,13 @@ export const DEFAULT_BRAND = {
 let cache = null
 let metaCache = null
 
+// 客户端（Agent / curl / 浏览器下载）应使用的直连地址：
+// 容器与飞牛版由服务端返回带映射端口的 public_base（如 https://10.0.0.200:20443），
+// 不走统一网关子路径（网关子路径只接受浏览器会话，curl / Agent 会被拦）。
+export function publicBaseOf(meta) {
+  return (meta && meta.public_base) || (window.location.origin + BASE)
+}
+
 // 平台元信息（版本、授权、是否运行在飞牛 fnOS 应用包内等），只取一次。
 export function loadMeta() {
   if (!metaCache) {
@@ -26,6 +33,28 @@ export function loadMeta() {
       .catch(() => ({}))
   }
   return metaCache
+}
+
+// 组件里使用直连地址：先返回当前入口兜底，meta 到达后切到带端口/前缀的 public_base。
+export function usePublicBase() {
+  const [base, setBase] = useState(window.location.origin + BASE)
+  useEffect(() => {
+    let alive = true
+    loadMeta().then((m) => { if (alive) setBase(publicBaseOf(m)) }).catch(() => {})
+    return () => { alive = false }
+  }, [])
+  return base
+}
+
+// 组件里读取平台元信息（fnos / https_port / syslog_port / public_base）。
+export function useMeta() {
+  const [meta, setMeta] = useState(null)
+  useEffect(() => {
+    let alive = true
+    loadMeta().then((m) => { if (alive) setMeta(m) }).catch(() => {})
+    return () => { alive = false }
+  }, [])
+  return meta
 }
 
 export function loadBrand() {

@@ -7,8 +7,9 @@ import {
   PlusOutlined, ReloadOutlined, EditOutlined, DeleteOutlined,
   SendOutlined, ApiOutlined, ThunderboltOutlined, CopyOutlined
 } from '@ant-design/icons'
-import { api, fmtAgo, CATEGORY_LABEL, CATEGORY_TAG } from '../api'
+import { api, BASE, fmtAgo, CATEGORY_LABEL, CATEGORY_TAG } from '../api'
 import HelpTip from '../components/HelpTip'
+import { useMeta, usePublicBase } from '../brand'
 
 const { Text, Paragraph } = Typography
 const { TextArea } = Input
@@ -268,6 +269,7 @@ function ForwardModal({ target, busy, onClose, onOk }) {
 // 采集管理：syslog 监听接口与 Kafka 采集源在同一页维护。
 export function CollectTab({ isAdmin }) {
   const { message } = AntApp.useApp()
+  const pubBase = usePublicBase()
   const [data, setData] = useState({ items: [], kafka: [], kafka_running: {}, charsets: [] })
   const [loading, setLoading] = useState(false)
   const [editIface, setEditIface] = useState(null)
@@ -416,7 +418,7 @@ export function CollectTab({ isAdmin }) {
       render: (_, r) => {
         const value = r.api_mode === 'pull'
           ? r.url
-          : `${window.location.origin}${r.endpoint || ''}`
+          : `${pubBase}${r.endpoint || ''}`
         return (
           <Space size={4}>
             <Text className="ll-mono" style={{ fontSize: 11.5 }} copyable={{ text: value }} ellipsis>
@@ -576,7 +578,7 @@ export function CollectTab({ isAdmin }) {
         <HelpTip title="通过 API 送日志" width={560}>
           <div>选「接收推送」时，平台生成专属地址，业务系统直接 POST 日志即可：</div>
           <div className="ll-mono" style={{ fontSize: 11, margin: '6px 0', padding: '6px 8px', borderRadius: 6, background: 'var(--ll-soft, #f8fbff)', wordBreak: 'break-all' }}>
-            {`curl -X POST ${window.location.origin}/api/collect/ingest/<token> -H 'Content-Type: application/json' -d '{"hostname":"app-01","message":"hello","level":"info"}'`}
+            {`curl -X POST ${pubBase}/api/collect/ingest/<token> -H 'Content-Type: application/json' -d '{"hostname":"app-01","message":"hello","level":"info"}'`}
           </div>
           <div>支持单条 JSON、JSON 数组、{"{\"logs\":[...]}"} 包装、JSONL 以及 syslog / 纯文本；选「主动拉取」则由平台按间隔 GET 目标地址。</div>
         </HelpTip>
@@ -669,6 +671,7 @@ function IfaceModal({ source, busy, hostSyslogPort = 0, onClose, onOk }) {
 function APIModal({ source, busy, onClose, onOk }) {
   const [form] = Form.useForm()
   const { message } = AntApp.useApp()
+  const pubBase = usePublicBase()
   const isNew = !source.id
   const mode = Form.useWatch('api_mode', form) || source.api_mode || 'push'
   useEffect(() => {
@@ -681,7 +684,7 @@ function APIModal({ source, busy, onClose, onOk }) {
     })
   }, [source])
 
-  const endpoint = source.token ? `${window.location.origin}/api/collect/ingest/${source.token}` : ''
+  const endpoint = source.token ? `${pubBase}/api/collect/ingest/${source.token}` : ''
 
   return (
     <Modal
@@ -854,10 +857,11 @@ function KafkaModal({ source, busy, onClose, onOk, charsets }) {
 
 // ---------------------------------------------------------------- 接入指南
 // 平台管理的接入指南已合并到这里：Agent 安装、syslog、直推、厂商配置统一从收发配置进入。
-export function GuideTab({ host = window.location.host, port = '514' }) {
+export function GuideTab({ port = '514' }) {
   const [copied, setCopied] = useState('')
   const [token, setToken] = useState('')
   const [st, setSt] = useState(null)
+  const meta = useMeta()
   useEffect(() => {
     api('/settings').then((s) => setToken(s.enroll_token)).catch(() => {})
     const load = () => api('/syslog/status').then(setSt).catch(() => {})
@@ -867,33 +871,39 @@ export function GuideTab({ host = window.location.host, port = '514' }) {
   }, [])
 
   const copy = (id, text) => { navigator.clipboard.writeText(text); setCopied(id); setTimeout(() => setCopied(''), 1500) }
-  const base = window.location.origin
   const s = (st && st.syslog) || {}
-  const syslogPort = (s.udp_addr || `0.0.0.0:${port}`).split(':').pop()
+  // 容器 / 飞牛版：命令行与设备配置必须使用宿主机直连地址与对外映射端口，
+  // 不能使用当前浏览器地址（飞牛桌面图标是统一网关子路径，curl 会被平台拦截）。
+  const base = (meta && meta.public_base) || (window.location.origin + BASE)
+  let hostName = window.location.hostname
+  try { hostName = new URL(base).hostname || hostName } catch { /* 保留当前主机名 */ }
+  const hostPort = (meta && meta.syslog_port) || 0
+  const syslogPort = hostPort || (s.udp_addr || `0.0.0.0:${port}`).split(':').pop()
+  const mappedPort = hostPort > 0 && String(hostPort) !== String((s.udp_addr || '').split(':').pop() || '')
   const running = !!s.enabled
 
   const installBlocks = [
     { id: 'linux', title: 'Linux（systemd）一键安装',
-      code: `curl -sSL ${base}/install-agent.sh | sudo bash`,
-      tip: '自动识别 x86_64 / arm64，安装到 /opt/loglens 并注册开机自启。' },
+      code: `curl -fsSLk ${base}/install-agent.sh | sudo bash`,
+      tip: '自动识别 x86_64 / arm64，安装到 /opt/loglens 并注册开机自启；-k 用于跳过自签证书校验。' },
     { id: 'win', title: 'Windows Server（管理员 PowerShell）',
-      code: `powershell -ExecutionPolicy Bypass -Command "iwr ${base}/install-agent.ps1 -UseBasicParsing | iex"`,
-      tip: '安装为计划任务并以 SYSTEM 运行，采集 Security / System / Application 事件日志。' },
+      code: `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::ServerCertificateValidationCallback={$true}; iex (iwr '${base}/install-agent.ps1' -UseBasicParsing).Content"`,
+      tip: '安装为计划任务并以 SYSTEM 运行，采集 Security / System / Application 事件日志；请在管理员 PowerShell 执行。' },
     { id: 'manual', title: 'macOS / 手动安装',
-      code: `curl -fsSL ${base}/download/loglens-agent-linux-amd64 -o loglens-agent\nchmod +x loglens-agent\nsudo ./loglens-agent -server ${base} -enroll-token ${token}`,
+      code: `curl -fsSLk ${base}/download/loglens-agent-linux-amd64 -o loglens-agent\nchmod +x loglens-agent\nsudo ./loglens-agent -server ${base} -enroll-token ${token}`,
       tip: 'macOS 请换成 loglens-agent-darwin-arm64（Apple Silicon）或 darwin-amd64。' },
     { id: 'push', title: '日志直推（curl 示例）',
       code: `curl -X POST ${base}/api/agent/logs \\\n  -H "X-Agent-Token: <主机 Agent Token>" \\\n  -H "Content-Type: application/json" \\\n  -d '{"lines":[{"source":"myapp","line":"2026-12-03T10:00:00Z myhost myapp[1]: hello"}]}'`,
       tip: '适合容器与自研应用，无需安装 Agent。' }
   ]
   const vendorBlocks = [
-    { id: 'hw', title: '华为 USG / S 系列交换机', code: `system-view\ninfo-center enable\ninfo-center loghost ${host}        # 默认 UDP ${syslogPort}\ninfo-center source default channel loghost log level informational` },
-    { id: 'h3c', title: 'H3C / 新华三', code: `system-view\ninfo-center enable\ninfo-center loghost ${host}\ninfo-center source default loghost level informational` },
-    { id: 'cisco', title: 'Cisco IOS / ASA', code: `logging host inside ${host}\nlogging trap informational\nlogging source-interface GigabitEthernet0/1\nlogging on` },
-    { id: 'sangfor', title: '深信服 AF / AC', code: `# Web 控制台 → 系统 → 日志配置 → 外发日志（syslog）\n服务器地址：${host}    端口：${syslogPort}    协议：UDP\n日志类型：全部（安全日志 + 系统日志 + 流量日志）` },
-    { id: 'forti', title: 'FortiGate', code: `config log syslogd setting\n    set status enable\n    set server "${host}"\n    set port ${syslogPort}\n    set facility local7\nend` },
-    { id: 'ruijie', title: '锐捷 / 神州数码', code: `configure terminal\nlogging on\nlogging server ${host} ${syslogPort}\nlogging level informational` },
-    { id: 'rsyslog', title: 'Linux 服务器（rsyslog 转发）', code: `# /etc/rsyslog.d/50-tmlens.conf\n*.* @@${host}:${syslogPort}\n# 重载\nsystemctl restart rsyslog` }
+    { id: 'hw', title: '华为 USG / S 系列交换机', code: `system-view\ninfo-center enable\ninfo-center loghost ${hostName}        # 默认 UDP ${syslogPort}\ninfo-center source default channel loghost log level informational` },
+    { id: 'h3c', title: 'H3C / 新华三', code: `system-view\ninfo-center enable\ninfo-center loghost ${hostName}\ninfo-center source default loghost level informational` },
+    { id: 'cisco', title: 'Cisco IOS / ASA', code: `logging host inside ${hostName}\nlogging trap informational\nlogging source-interface GigabitEthernet0/1\nlogging on` },
+    { id: 'sangfor', title: '深信服 AF / AC', code: `# Web 控制台 → 系统 → 日志配置 → 外发日志（syslog）\n服务器地址：${hostName}    端口：${syslogPort}    协议：UDP\n日志类型：全部（安全日志 + 系统日志 + 流量日志）` },
+    { id: 'forti', title: 'FortiGate', code: `config log syslogd setting\n    set status enable\n    set server "${hostName}"\n    set port ${syslogPort}\n    set facility local7\nend` },
+    { id: 'ruijie', title: '锐捷 / 神州数码', code: `configure terminal\nlogging on\nlogging server ${hostName} ${syslogPort}\nlogging level informational` },
+    { id: 'rsyslog', title: 'Linux 服务器（rsyslog 转发）', code: `# /etc/rsyslog.d/50-tmlens.conf\n*.* @@${hostName}:${syslogPort}\n# 重载\nsystemctl restart rsyslog` }
   ]
   const blockCard = (b) => (
     <Col xs={24} xl={12} key={b.id}>
@@ -914,7 +924,7 @@ export function GuideTab({ host = window.location.host, port = '514' }) {
         <HelpTip title="四种采集方式">
           <div style={{ lineHeight: 1.9 }}>
             <b>1. Agent（推荐）</b>：单文件二进制，支持 Linux / Windows Server / macOS，采集 CPU、内存、磁盘、网卡接口、进程，并实时尾随系统日志。<br />
-            <b>2. syslog 接收</b>：开放 514/UDP + 514/TCP，交换机、防火墙、路由器、数据库、安全设备零安装直接推过来，走同一套解析链与告警规则。<br />
+            <b>2. syslog 接收</b>：开放 {syslogPort}/UDP + {syslogPort}/TCP，交换机、防火墙、路由器、数据库、安全设备零安装直接推过来，走同一套解析链与告警规则。<br />
             <b>3. 日志直推</b>：任何系统可用 <code>curl -X POST /api/agent/logs</code> 携带 Agent Token 直接推送。<br />
             <b>4. 无 Agent（nmap）</b>：仅需网络可达，做存活探测、端口与服务指纹、MAC 厂商识别，适合资产盘点；在「资产管理 → 资产探测」里使用。
           </div>
@@ -930,8 +940,9 @@ export function GuideTab({ host = window.location.host, port = '514' }) {
           </span>
         </Space>}>
         <Space wrap size={16} style={{ fontSize: 12, color: '#64748b', marginBottom: 8 }}>
-          <span>UDP {s.udp_addr || '关闭'}</span>
-          <span>TCP {s.tcp_addr || '关闭'}</span>
+          <span>UDP 对外 {hostName}:{s.udp_addr ? syslogPort : '关闭'}</span>
+          <span>TCP 对外 {hostName}:{s.tcp_addr ? syslogPort : '关闭'}</span>
+          {mappedPort && <Tag color="orange" style={{ marginInlineEnd: 0 }}>宿主机 {syslogPort} → 容器内 {(s.udp_addr || '0.0.0.0:514').split(':').pop()}</Tag>}
           <span>接收 / 入库 {(s.received || 0).toLocaleString()} / {(s.inserted || 0).toLocaleString()}</span>
           <span>丢弃 {(s.dropped || 0).toLocaleString()}</span>
           <span>最后来源 {s.last_source_ip || '-'}</span>
@@ -940,12 +951,12 @@ export function GuideTab({ host = window.location.host, port = '514' }) {
           message="syslog 未启用"
           description="服务端启动参数加 -syslog-udp 0.0.0.0:514 -syslog-tcp 0.0.0.0:514，并确保 systemd 授予 CAP_NET_BIND_SERVICE。" />}
         <Text type="secondary" style={{ fontSize: 12 }}>
-          设备无需安装任何程序，把日志推到本机 {syslogPort} 端口即可；设备名取自报文里的 hostname。
+          设备无需安装任何程序，把日志推到本机 {hostName} 的 {syslogPort} 端口（UDP / TCP）即可；设备名取自报文里的 hostname。
         </Text>
         <Row gutter={[12, 12]} style={{ marginTop: 8 }}>
           {[
-            { id: 'syslog-linux', title: 'Linux / 服务器（rsyslog 转发）', code: `echo '*.* @@${host}:${syslogPort}' | sudo tee /etc/rsyslog.d/99-tmlens.conf\nsudo systemctl restart rsyslog` },
-            { id: 'syslog-test', title: '本机自测（RFC5424）', code: `logger -n ${host} -P ${syslogPort} -d "<134>1 - fw-test tmtest - - - 测试 syslog 接入"` }
+            { id: 'syslog-linux', title: 'Linux / 服务器（rsyslog 转发）', code: `echo '*.* @@${hostName}:${syslogPort}' | sudo tee /etc/rsyslog.d/99-tmlens.conf\nsudo systemctl restart rsyslog` },
+            { id: 'syslog-test', title: '本机自测（RFC5424）', code: `logger -n ${hostName} -P ${syslogPort} -d "<134>1 - fw-test tmtest - - - 测试 syslog 接入"` }
           ].map(blockCard)}
         </Row>
       </Card>

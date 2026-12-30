@@ -9,6 +9,7 @@ import {
   ExperimentOutlined, CheckCircleOutlined, ExclamationCircleOutlined
 } from '@ant-design/icons'
 import { api, fmtTime, fmtAgo, getUser } from '../api'
+import { usePublicBase } from '../brand'
 
 const { Paragraph } = Typography
 
@@ -32,19 +33,18 @@ function cmpVer(a, b) {
   return 0
 }
 
-function agentCommands(host) {
-  const origin = window.location.origin
+function agentCommands(host, origin) {
   const arch = /arm64|aarch64/i.test(host?.arch || '') ? 'arm64' : 'amd64'
   const isWin = /windows/i.test(`${host?.os || ''} ${host?.os_name || ''}`)
   if (isWin) {
     return {
-      upgrade: `Invoke-WebRequest -Uri "${origin}/download/loglens-agent-windows-${arch}.exe" -OutFile "$env:LOCALAPPDATA\\Temp\\loglens-agent.exe" -UseBasicParsing; Copy-Item "$env:LOCALAPPDATA\\Temp\\loglens-agent.exe" "C:\\ProgramData\\TmLens\\loglens-agent.exe" -Force; Restart-ScheduledTask -TaskName LogLensAgent`,
+      upgrade: `[Net.ServicePointManager]::ServerCertificateValidationCallback={$true}; Invoke-WebRequest -Uri "${origin}/download/loglens-agent-windows-${arch}.exe" -OutFile "$env:LOCALAPPDATA\\Temp\\loglens-agent.exe" -UseBasicParsing; Unblock-File "$env:LOCALAPPDATA\\Temp\\loglens-agent.exe" -ErrorAction SilentlyContinue; Copy-Item "$env:LOCALAPPDATA\\Temp\\loglens-agent.exe" "C:\\ProgramData\\TmLens\\loglens-agent.exe" -Force; Restart-ScheduledTask -TaskName LogLensAgent`,
       uninstall: `Stop-ScheduledTask -TaskName LogLensAgent; Unregister-ScheduledTask -TaskName LogLensAgent -Confirm:$false; Remove-Item "C:\\ProgramData\\TmLens" -Recurse -Force`
     }
   }
   const os = /darwin|mac/i.test(`${host?.os || ''} ${host?.os_name || ''}`) ? 'darwin' : 'linux'
   return {
-    upgrade: `curl -fsSL ${origin}/download/loglens-agent-${os}-${arch} -o /tmp/loglens-agent && sudo install -m 0755 /tmp/loglens-agent /opt/loglens/bin/loglens-agent && sudo systemctl restart loglens-agent`,
+    upgrade: `curl -fsSLk ${origin}/download/loglens-agent-${os}-${arch} -o /tmp/loglens-agent && sudo install -m 0755 /tmp/loglens-agent /opt/loglens/bin/loglens-agent && sudo systemctl restart loglens-agent`,
     uninstall: `sudo systemctl stop loglens-agent && sudo rm -f /etc/loglens/agent.json /opt/loglens/bin/loglens-agent && sudo systemctl disable loglens-agent`
   }
 }
@@ -341,7 +341,8 @@ export default function AgentPanel({ hostId, host, open, onClose, onSaved }) {
   const supportsBreaker = versionGE(h.agent_version, '1.0.2')
   const br = h.agent_state?.breaker || null
   const brReason = { cpu: 'CPU 使用率', mem: '内存使用率', net: '网络使用率' }[br?.reason] || '负载'
-  const cmds = agentCommands(h)
+  const pubBase = usePublicBase()
+  const cmds = agentCommands(h, pubBase)
 
   const disks = scope?.disks || []
   const ifaces = scope?.interfaces || []

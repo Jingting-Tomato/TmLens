@@ -43,7 +43,7 @@ for f in images/*.tar.gz; do docker load -i "$f"; done
 docker compose -f docker-compose.ch.yml up -d   # 或 docker compose up -d（轻量版）
 ```
 
-镜像内已包含服务端二进制和六个平台的 Agent 安装包（`/app/release`），平台页面里的「下载 Agent」「主机升级」在容器中可直接使用。
+镜像内已包含服务端二进制和六个平台的 Agent 安装包（`/app/release`），平台页面里的「客户端下载」「主机升级」在容器中可直接使用。容器 / 飞牛版下，客户端一键安装命令与远程升级地址会自动使用宿主机直连端口（`https://<主机IP>:20443`），syslog 引导按宿主机对外映射端口展示（飞牛版 `5514`）。
 
 ### 4. 说明与限制
 

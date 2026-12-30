@@ -449,6 +449,11 @@ func (s *Server) handleMeta(w http.ResponseWriter, r *http.Request) {
 		"nmap_version": s.Scan.Version(r.Context()),
 		"brand":        s.brand(r.Context()),
 		"fnos":         s.Fnos,
+		// public_base 是客户端（Agent / curl / 浏览器下载）应使用的直连地址：
+		// 容器与飞牛版会带上宿主机映射端口（如 https://10.0.0.200:20443），不走统一网关子路径。
+		"public_base":  publicBase(r),
+		"https_port":   httpsPortNum(),
+		"syslog_port":  syslogHostPortNum(),
 	})
 }
 

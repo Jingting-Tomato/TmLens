@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 
 	"github.com/loglens/loglens/internal/agent/settings"
@@ -104,31 +105,66 @@ func (s *Server) handleDownload(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, p)
 }
 
+// publicBase 生成「客户端直连」的服务端地址，供安装脚本、二进制下载与 Agent 远程升级使用。
+// 注意：飞牛统一网关的 /app/xxx 路径只接受浏览器会话（curl/Agent 请求会被平台拦截），
+// 因此这里始终返回直连 HTTPS 端口（Docker / 飞牛版由 LOGLENS_HTTPS_PORT 指定，通常是 20443），
+// 不再拼接统一网关子路径前缀。
 func publicBase(r *http.Request) string {
+	if v := strings.TrimRight(strings.TrimSpace(os.Getenv("LOGLENS_PUBLIC_URL")), "/"); v != "" {
+		if !strings.Contains(v, "://") {
+			v = "https://" + v
+		}
+		return v
+	}
 	scheme := "http"
 	if r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https") {
 		scheme = "https"
+	} else if prefixedReq(r) {
+		// 统一网关本身是 HTTPS，转发到容器 Unix Socket 时 r.TLS 为空，但对外仍是 https。
+		scheme = "https"
 	}
-	host := r.Header.Get("X-Forwarded-Host")
+	host := strings.TrimSpace(r.Header.Get("X-Forwarded-Host"))
 	if host == "" {
 		host = r.Host
 	}
+	if i := strings.Index(host, ","); i >= 0 {
+		host = strings.TrimSpace(host[:i])
+	}
 	// 部分反代只传 X-Forwarded-Port 而 Host 头不含端口（如 nginx 的 $host），
 	// 这里补上，否则 Agent 安装脚本里的上报地址会丢端口、连不上服务器。
-	if fwdPort := r.Header.Get("X-Forwarded-Port"); fwdPort != "" {
+	if fwdPort := strings.TrimSpace(r.Header.Get("X-Forwarded-Port")); fwdPort != "" {
 		if _, _, err := net.SplitHostPort(host); err != nil && !strings.HasSuffix(host, ":"+fwdPort) {
-			host = net.JoinHostPort(host, fwdPort)
+			host = net.JoinHostPort(strings.Trim(host, "[]"), fwdPort)
 		}
 	}
-	// 统一网关子路径部署：只有从网关前缀进来的请求才需要把前缀带进脚本与下载链接；
-	// 直连 20443 的请求仍按根路径生成，避免链接落到不存在的路径。
-	if p := strings.TrimRight(strings.TrimSpace(os.Getenv("LOGLENS_PATH_PREFIX")), "/"); p != "" && prefixedReq(r) {
-		if !strings.HasPrefix(p, "/") {
-			p = "/" + p
+	// Docker / 飞牛版把容器内 8443 映射为宿主机端口（飞牛版 20443）：
+	// 经统一网关访问时 Host 头不带端口，这里补上对外端口；已是直连（Host 带端口）则原样保留。
+	if p := strings.TrimSpace(os.Getenv("LOGLENS_HTTPS_PORT")); p != "" && p != "443" {
+		if _, _, err := net.SplitHostPort(host); err != nil {
+			host = net.JoinHostPort(strings.Trim(host, "[]"), p)
 		}
-		return scheme + "://" + host + p
 	}
 	return scheme + "://" + host
+}
+
+// httpsPortNum 返回对外的 HTTPS 端口（Docker / 飞牛版通过 LOGLENS_HTTPS_PORT 指定），未设置返回 0。
+func httpsPortNum() int {
+	if v := strings.TrimSpace(os.Getenv("LOGLENS_HTTPS_PORT")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 65535 {
+			return n
+		}
+	}
+	return 0
+}
+
+// syslogHostPortNum 返回宿主机对外暴露的 syslog 端口（Docker / 飞牛版映射到容器 514 的端口）。
+func syslogHostPortNum() int {
+	if v := strings.TrimSpace(os.Getenv("LOGLENS_SYSLOG_HOST_PORT")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 && n <= 65535 {
+			return n
+		}
+	}
+	return 0
 }
 
 func queryEnrollToken(r *http.Request, s *Server) string {
@@ -163,26 +199,49 @@ case "$(uname -m)" in
   *) echo "不支持的架构: $(uname -m)"; exit 1 ;;
 esac
 
+# root 直接执行（容器 / 云主机常见）时无需 sudo；普通用户需有 sudo。
+if [ "$(id -u)" -eq 0 ]; then
+  SUDO=""
+else
+  if ! command -v sudo >/dev/null 2>&1; then
+    echo "需要 root 权限：请用 root 执行，或安装 sudo 后重试"
+    exit 1
+  fi
+  SUDO="sudo"
+fi
+
+download() {
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSLk "$1" -o "$2"
+  elif command -v wget >/dev/null 2>&1; then
+    wget --no-check-certificate -qO "$2" "$1"
+  else
+    echo "缺少下载工具：请先安装 curl 或 wget"
+    exit 1
+  fi
+}
+
 echo "==> 下载 Agent ($OS/$ARCH)"
 TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
 # 平台只提供 HTTPS，且默认是自签证书：这里必须跳过证书校验，否则安装第一步就会失败。
-curl -fsSLk "$BASE/download/loglens-agent-$OS-$ARCH" -o "$TMP/loglens-agent"
+download "$BASE/download/loglens-agent-$OS-$ARCH" "$TMP/loglens-agent"
 chmod +x "$TMP/loglens-agent"
 
 echo "==> 安装到 /opt/loglens"
-sudo mkdir -p /opt/loglens/bin /etc/loglens
-sudo install -m 0755 "$TMP/loglens-agent" /opt/loglens/bin/loglens-agent
+$SUDO mkdir -p /opt/loglens/bin /etc/loglens
+$SUDO install -m 0755 "$TMP/loglens-agent" /opt/loglens/bin/loglens-agent
 # 命令行别名：装完即可 tmagent status / tmagent restart
-sudo ln -sf /opt/loglens/bin/loglens-agent /usr/local/bin/tmagent 2>/dev/null || true
+$SUDO ln -sf /opt/loglens/bin/loglens-agent /usr/local/bin/tmagent 2>/dev/null || true
 
 echo "==> 生成配置"
-sudo tee /etc/loglens/agent.json >/dev/null <<'AGENTCFG'
+$SUDO tee /etc/loglens/agent.json >/dev/null <<'AGENTCFG'
 %s
 AGENTCFG
 
-if command -v systemctl >/dev/null 2>&1; then
+if command -v systemctl >/dev/null 2>&1 && [ -d /run/systemd/system ]; then
   echo "==> 注册 systemd 服务"
-  sudo tee /etc/systemd/system/loglens-agent.service >/dev/null <<'EOF'
+  $SUDO tee /etc/systemd/system/loglens-agent.service >/dev/null <<'EOF'
 [Unit]
 Description=TmLens Agent
 After=network-online.target
@@ -196,12 +255,12 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 EOF
-  sudo systemctl daemon-reload
-  sudo systemctl enable --now loglens-agent
+  $SUDO systemctl daemon-reload
+  $SUDO systemctl enable --now loglens-agent
   sleep 2
-  sudo systemctl --no-pager status loglens-agent | head -12
+  $SUDO systemctl --no-pager status loglens-agent | head -12 || true
 else
-  echo "未检测到 systemd，请手动运行：sudo /opt/loglens/bin/loglens-agent -config /etc/loglens/agent.json"
+  echo "未检测到 systemd，可手动运行：/opt/loglens/bin/loglens-agent -config /etc/loglens/agent.json"
 fi
 
 echo ""
@@ -218,6 +277,12 @@ $Server = "%s"
 [System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
 [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
 
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if (-not $isAdmin) {
+  Write-Host "请以管理员身份运行 PowerShell（右键开始菜单 → 终端(管理员)）后重试。"
+  exit 1
+}
+
 $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
 $dir = "C:\ProgramData\TmLens"
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
@@ -225,6 +290,8 @@ New-Item -ItemType Directory -Force -Path $dir | Out-Null
 Write-Host "==> 下载 Agent (windows/$arch)"
 $exe = Join-Path $dir "loglens-agent.exe"
 Invoke-WebRequest -Uri "$Server/download/loglens-agent-windows-$arch.exe" -OutFile $exe -UseBasicParsing
+# 去掉浏览器/网络下载留下的「来自 Internet」标记，避免 SmartScreen / 杀软按下载文件拦截
+try { Unblock-File -Path $exe -ErrorAction SilentlyContinue } catch { }
 
 Write-Host "==> 写入配置"
 $json = @'
