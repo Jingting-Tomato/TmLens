@@ -17,12 +17,12 @@
 
 | 优势 | 说明 |
 | --- | --- |
-| **Go 单二进制，性能与资源占用优** | 服务端、Agent 均为 Go 静态编译单文件，无 JVM / Python / Node 运行时依赖；goroutine 高并发处理 syslog 入库、解析与 API 请求，常驻内存低、启动秒级；Agent 同一套代码交叉编译覆盖 Linux / Windows / macOS（amd64、arm64） |
+| **Go 单二进制，性能与资源占用优** | 服务端、Agent 均为 Go 静态编译单文件，无 JVM / Python / Node 运行时依赖；goroutine 高并发处理 syslog 入库、解析与 API 请求，常驻内存低、启动秒级；Agent 提供 Linux 版（x86_64 / ARM64），单文件静态编译 |
 | **PostgreSQL + ClickHouse 双库设计** | PostgreSQL 存配置、资产、规则、告警、账号等强一致元数据；ClickHouse 存海量日志明细，列式压缩 + 向量化查询，高吞吐写入与快速检索兼得；NAS / 低内存主机可选纯 PostgreSQL 轻量模式 |
 | **灵活强大的解析规则引擎** | 内置 180+ 条规则、63 个解析器，覆盖大华、海康、华为、深信服、锐捷、思科、Palo Alto、Synology 等主流厂商设备与操作系统日志；支持 syslog RFC3164/RFC5424、JSON、journald、Windows 事件等格式；规则可视化编辑、优先级匹配、字段映射、规则试跑、导入导出与模板、中文事件归类，新设备类型也能快速接入 |
 | **全链路采集，热生效** | syslog（UDP/TCP）、文件尾随（轮转安全）、systemd journal、Windows 事件日志、HTTP 直推、Kafka、API 拉取；采集接口在界面增删改即时生效，无需重启 |
 | **监控 + 告警 + 事件一体** | CPU、内存/交换、负载、磁盘、网卡、进程 Top5、TCP 连接、运行时长等主机指标曲线；日志滑动窗口、指标持续阈值、主机离线、资产新增端口等告警；冷却去重、认领处置、企微 / 钉钉 / 飞书 / Webhook 通知，事件自动归类与订阅 |
-| **自托管、开箱即用、离线友好** | 标准离线安装包 / 飞牛应用包内置 PostgreSQL 16、ClickHouse、Nginx、服务端与六平台 Agent，无外网也能一键部署；数据全部留在自己内网；支持高可用 HTTPS、角色权限、配置备份与自动备份、数据保留与归档 |
+| **自托管、开箱即用、离线友好** | 标准离线安装包 / 飞牛应用包内置 PostgreSQL 16、ClickHouse、Nginx、服务端与 Linux Agent，无外网也能一键部署；数据全部留在自己内网；支持高可用 HTTPS、角色权限、配置备份与自动备份、数据保留与归档 |
 
 ---
 
@@ -46,16 +46,16 @@
 
 所有安装包都发布在 **[Releases](https://github.com/Jingting-Tomato/TmLens/releases/latest)** 页面，无需自己构建。
 
-**推荐部署方式：标准版离线安装**（`tmlens_install_x86_v1.9.28.tar.gz`）—— 单机 Ubuntu 24.04 全新安装，所有组件（PostgreSQL 16、ClickHouse、Nginx、服务端、前端、六平台 Agent）全部随包，全程不联网，适合生产使用。
+**推荐部署方式：标准版离线安装**（`tmlens_install_x86_v1.9.28.tar.gz`）—— 单机 Ubuntu 24.04 全新安装，所有组件（PostgreSQL 16、ClickHouse、Nginx、服务端、前端、Linux Agent）全部随包，全程不联网，适合生产使用。
 
 | 安装包（v1.9.28） | 适用环境 | 大小 | 说明 |
 | --- | --- | --- | --- |
-| ⭐ [`tmlens_install_x86_v1.9.28.tar.gz`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_install_x86_v1.9.28.tar.gz) | Ubuntu 24.04 LTS x86_64 | 295 MB | **标准版离线安装（推荐）**：一键装完所有组件，含全部系统依赖、数据库与 Agent |
-| [`tmlens_upgrade_x86_v1.9.28.tar.gz`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_upgrade_x86_v1.9.28.tar.gz) | 标准离线安装版 | 44 MB | 原地升级包（保留数据），也可在平台「版本更新」中上传 |
-| [`tmlens_docker_full_x86_v1.9.28.tar.gz`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_docker_full_x86_v1.9.28.tar.gz) | 已装 Docker 的 Linux x86_64 | 301 MB | Docker 离线全套：TmLens + PostgreSQL + ClickHouse 镜像、compose 文件与一键启动脚本 |
-| [`tmlens_docker_image_x86_v1.9.28.tar.gz`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_docker_image_x86_v1.9.28.tar.gz) | 已有数据库的 Docker 环境 | 48 MB | 仅 TmLens 镜像（`docker load` 后配合自己的 compose 使用） |
+| ⭐ [`tmlens_install_x86_v1.9.28.tar.gz`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_install_x86_v1.9.28.tar.gz) | Ubuntu 24.04 LTS x86_64 | 268 MB | **标准版离线安装（推荐）**：一键装完所有组件，含全部系统依赖、数据库与 Agent |
+| [`tmlens_upgrade_x86_v1.9.28.tar.gz`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_upgrade_x86_v1.9.28.tar.gz) | 标准离线安装版 | 17 MB | 原地升级包（保留数据），也可在平台「版本更新」中上传 |
+| [`tmlens_docker_full_x86_v1.9.28.tar.gz`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_docker_full_x86_v1.9.28.tar.gz) | 已装 Docker 的 Linux x86_64 | 318 MB | Docker 离线全套：TmLens + PostgreSQL + ClickHouse 镜像、compose 文件与一键启动脚本 |
+| [`tmlens_docker_image_x86_v1.9.28.tar.gz`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_docker_image_x86_v1.9.28.tar.gz) | 已有数据库的 Docker 环境 | 64 MB | 仅 TmLens 镜像（`docker load` 后配合自己的 compose 使用） |
 | [`tmlens_docker_compose_x86_v1.9.28.tar.gz`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_docker_compose_x86_v1.9.28.tar.gz) | 联网 Docker 环境 | 6 KB | compose 文件、Dockerfile 与部署文档（在线拉镜像 / 自建镜像） |
-| [`tmlens_fnos_x86_v1.9.28.fpk`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_fnos_x86_v1.9.28.fpk) | 飞牛 fnOS（x86_64） | 301 MB | 飞牛应用中心「手动安装」直接装，内置全部镜像 |
+| [`tmlens_fnos_x86_v1.9.28.fpk`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_fnos_x86_v1.9.28.fpk) | 飞牛 fnOS（x86_64） | 318 MB | 飞牛应用中心「手动安装」直接装，内置全部镜像 |
 | [`tmlens_1.9.28_checksums.txt`](https://github.com/Jingting-Tomato/TmLens/releases/download/v1.9.28/tmlens_1.9.28_checksums.txt) | 全部 | 1 KB | SHA-256 校验文件，下载后 `sha256sum -c` 核对 |
 
 ### 运行环境要求（请先核对）
@@ -99,11 +99,11 @@
 
 | 项目 | 要求 |
 | --- | --- |
-| 支持系统 | Linux（amd64 / arm64）、Windows（amd64 / arm64）、macOS（amd64 / arm64） |
+| 支持系统 | Linux（x86_64 / ARM64）；仅提供 Linux 版 Agent |
 | 网络 | 能访问 TmLens 服务端的 Web HTTPS 端口即可（Agent 默认 10 秒上报一次指标并采集日志） |
-| 权限 | Linux 安装需 root；Windows 需管理员；macOS 需 sudo |
+| 权限 | 一键远程安装需目标机 SSH 账号（root 或具备 sudo 权限的普通用户） |
 
-**装完后的统一访问方式**：账号 `admin`，密码 `Admin@123.`，首次登录强制改密；安装包内已包含 Agent 安装包，主机接入在控制台「资产 / 主机监控」一键下载或复制安装命令。
+**装完后的统一访问方式**：账号 `admin`，密码 `Admin@123.`，首次登录强制改密；安装包内已包含 Agent 安装包，主机接入在控制台「收发管理 → Agent 管理 → 客户端下载」一键远程安装，或下载离线包手动安装。
 
 ---
 
@@ -117,7 +117,7 @@
 | 安全告警 | 日志滑动窗口、指标持续阈值、主机离线、资产新增端口；冷却去重、认领处置、Webhook 通知（企微/钉钉/飞书/通用 JSON） |
 | 事件中心 | 内置事件归类与订阅，事件聚合、统计与溯源 |
 | 资产管理 | 资产台账、设备类型/编号、启用/停用与授权额度联动、nmap 存活与端口扫描 |
-| 平台能力 | 配置备份与自动备份、数据保留与清理、日志归档、六平台 Agent 一键安装与升级、HTTPS 访问、角色权限 |
+| 平台能力 | 配置备份与自动备份、数据保留与清理、日志归档、Linux Agent 一键远程安装与升级、HTTPS 访问、角色权限 |
 
 更多技术细节见 [`docs/`](docs/)：设计说明、接口协议、Docker / 飞牛部署说明、架构决策。
 
@@ -226,7 +226,7 @@ TZ=Asia/Shanghai
 | `lldata` | 数据卷 | 平台数据：TLS 证书、归档、授权文件 |
 | `chdata` | 数据卷 | ClickHouse 日志明细（仅 `docker-compose.ch.yml`） |
 
-容器内已包含服务端、Web 前端和六平台 Agent 安装包，平台“下载 Agent / 主机升级”在容器环境中可直接使用。升级时更换镜像 tag 并重建容器即可，数据卷保留；`docker compose down` 不会删除数据卷，彻底清空需自行删除 `pgdata` / `chdata` / `lldata`。
+容器内已包含服务端、Web 前端和 Linux Agent 安装包，平台「客户端下载 / 主机升级」在容器环境中可直接使用。升级时更换镜像 tag 并重建容器即可，数据卷保留；`docker compose down` 不会删除数据卷，彻底清空需自行删除 `pgdata` / `chdata` / `lldata`。
 
 ### 方式三：飞牛 fnOS 应用包
 
@@ -262,7 +262,7 @@ export LOGLENS_DATA_DIR=/data/loglens
 
 ### 接入主机
 
-登录平台后进入「收发管理 → 客户端下载 / 接入指南」，按向导下载对应平台 Agent 或复制一键安装命令即可；Agent 支持 Linux / Windows / macOS（amd64、arm64）。容器 / 飞牛版的安装命令会自动使用直连地址与宿主机映射端口（`https://<主机IP>:20443`），不要改成统一网关页面地址；syslog 设备可直接把日志发到 `<主机IP>:514`（飞牛版 `5514`，页面按对外端口展示）。Agent 默认每 10 秒上报一次主机指标并持续采集日志。
+登录平台后进入「收发管理 → Agent 管理 → 客户端下载」，填写目标 Linux 服务器的 IP、SSH 端口与凭据即可一键远程安装；也可下载 x86_64 / ARM64 离线包手动安装。平台自动使用直连地址与宿主机映射端口（`https://<主机IP>:20443`），不要改成统一网关页面地址；syslog 设备可直接把日志发到 `<主机IP>:514`（飞牛版 `5514`，页面按对外端口展示）。Agent 默认每 10 秒上报一次主机指标并持续采集日志。
 
 ---
 

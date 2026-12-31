@@ -36,27 +36,15 @@ go build -trimpath -ldflags "-s -w" -o "$STAGE/bin/loglens-server" ./cmd/loglens
 go build -trimpath -ldflags "-s -w" -o "$STAGE/bin/loglens-agent"  ./cmd/loglens-agent
 go build -trimpath -ldflags "-s -w" -o "$STAGE/bin/loglens-licensegen" ./cmd/licensegen
 
-step "交叉编译 Agent 六平台包"
+step "交叉编译 Agent（仅 Linux x86_64 / ARM64）"
 build_agent() {
   local goos=$1 goarch=$2 out=$3
   log "  - $goos/$goarch"
   GOOS=$goos GOARCH=$goarch CGO_ENABLED=0 \
     go build -trimpath -o "$STAGE/release/$out" ./cmd/loglens-agent
 }
-build_agent linux   amd64 loglens-agent-linux-amd64
-build_agent linux   arm64 loglens-agent-linux-arm64
-build_agent windows amd64 loglens-agent-windows-amd64.exe
-build_agent windows arm64 loglens-agent-windows-arm64.exe
-build_agent darwin  amd64 loglens-agent-darwin-amd64
-build_agent darwin  arm64 loglens-agent-darwin-arm64
-for a in amd64 arm64; do
-  python3 - "$STAGE/release/loglens-agent-windows-$a.zip" "$STAGE/release/loglens-agent-windows-$a.exe" <<'PYEOF'
-import sys, zipfile, os
-zip_path, exe_path = sys.argv[1], sys.argv[2]
-with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as z:
-    z.write(exe_path, arcname=os.path.basename(exe_path))
-PYEOF
-done
+build_agent linux amd64 loglens-agent-linux-amd64
+build_agent linux arm64 loglens-agent-linux-arm64
 (cd "$STAGE/release" && sha256sum loglens-agent-* > SHA256SUMS)
 
 step "收集系统依赖（离线 deb）"

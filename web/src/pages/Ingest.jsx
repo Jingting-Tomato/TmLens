@@ -2,7 +2,6 @@ import React from 'react'
 import { Tabs } from 'antd'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { getUser } from '../api'
-import AgentClient from './AgentClient'
 import AgentManage from './AgentManage'
 import { ForwardTab, CollectTab, GuideTab } from './IngestPanels'
 import HelpTip from '../components/HelpTip'
@@ -15,10 +14,12 @@ export default function Ingest() {
   const [searchParams, setSearchParams] = useSearchParams()
   const raw = searchParams.get('tab')
   if (raw === 'rules') return <Navigate to="/assets/manage?tab=confirm" replace />
+  // 旧链接兼容：客户端下载已并入「Agent 管理 → 客户端下载」
+  if (raw === 'agent') return <Navigate to="/ingest?tab=agent-manage&sub=client" replace />
   // 旧链接 ?tab=kafka 仍可用；?tab=collect-agent 兼容原「平台管理 → Agent 配置」深链
   const tab = raw === 'kafka' ? 'collect'
     : raw === 'collect-agent' || raw === 'agent-manage' ? 'agent-manage'
-    : (['forward', 'collect', 'guide', 'agent', 'agent-manage'].includes(raw) ? raw : 'collect')
+    : (['forward', 'collect', 'guide', 'agent-manage'].includes(raw) ? raw : 'collect')
   const setTab = (v) => setSearchParams({ tab: v }, { replace: true })
 
   return (
@@ -34,8 +35,7 @@ export default function Ingest() {
           <div>日志入库后旁路转发，不影响存储；一个目标阻塞不会拖慢其他目标。</div>
         </HelpTip></span>, children: <ForwardTab isAdmin={isAdmin} /> },
         { key: 'agent-manage', label: 'Agent 管理', children: <AgentManage isAdmin={isAdmin} /> },
-        { key: 'guide', label: '接入指南', children: <GuideTab /> },
-        { key: 'agent', label: '客户端下载', children: <AgentClient /> }
+        { key: 'guide', label: '接入指南', children: <GuideTab /> }
       ]}
     />
   )

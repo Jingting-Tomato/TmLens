@@ -7,52 +7,37 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"strings"
 
 	"github.com/loglens/loglens/internal/agent/settings"
 )
 
-// 一键安装脚本与 Agent 二进制分发。社区版/商业版都用同一套分发机制。
+// 一键安装脚本与 Agent 二进制分发（仅 Linux）。
 // 安装脚本里的 agent.json 由「Agent 配置」页的默认值生成：采集间隔、日志路径、
 // 熔断阈值都跟着平台配置走，装完即生效，不必再手工改配置文件。
 func (s *Server) handleInstallScript(w http.ResponseWriter, r *http.Request) {
 	base := publicBase(r)
-	script := fmt.Sprintf(linuxInstallScript, base, s.agentConfigJSON(r, false))
+	script := fmt.Sprintf(linuxInstallScript, base, s.agentConfigJSON(r))
 	w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")
 	w.Header().Set("Content-Disposition", "inline; filename=install-agent.sh")
 	_, _ = w.Write([]byte(script))
 }
 
-func (s *Server) handleInstallScriptPS1(w http.ResponseWriter, r *http.Request) {
-	base := publicBase(r)
-	script := fmt.Sprintf(windowsInstallScript, base, s.agentConfigJSON(r, true))
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Header().Set("Content-Disposition", "inline; filename=install-agent.ps1")
-	_, _ = w.Write([]byte(script))
-}
-
 // agentConfigJSON 生成安装时写入的 agent.json，字段与 Agent 端 Config 一致。
-func (s *Server) agentConfigJSON(r *http.Request, windows bool) string {
+func (s *Server) agentConfigJSON(r *http.Request) string {
 	cfg := s.agentDefaults(r.Context())
 	base := publicBase(r)
 	token := queryEnrollToken(r, s)
 
 	paths := cfg.LogPaths
-	if len(paths) == 0 && !windows {
+	if len(paths) == 0 {
 		paths = []string{"/var/log/syslog", "/var/log/auth.log", "/var/log/kern.log", "/var/log/system.log"}
 	}
 	if paths == nil {
 		paths = []string{}
 	}
-	events := cfg.WindowsEvents
-	if len(events) == 0 && windows {
-		events = []string{"Security", "System", "Application"}
-	}
-	if events == nil {
-		events = []string{}
-	}
+	events := []string{}
 	if cfg.Journal.Units == nil {
 		cfg.Journal.Units = []string{}
 	}
@@ -76,10 +61,10 @@ func (s *Server) agentConfigJSON(r *http.Request, windows bool) string {
 	return string(raw)
 }
 
-// 二进制下载：只允许 loglens-agent-* 文件，防止目录穿越。
+// 二进制下载：仅提供 Linux 两个架构的 Agent，防止目录穿越与多平台分发。
 func (s *Server) handleDownload(w http.ResponseWriter, r *http.Request) {
 	name := filepath.Base(r.PathValue("file"))
-	if !strings.HasPrefix(name, "loglens-agent-") {
+	if name != "loglens-agent-linux-amd64" && name != "loglens-agent-linux-arm64" {
 		http.NotFound(w, r)
 		return
 	}
@@ -183,15 +168,14 @@ func queryEnrollToken(r *http.Request, s *Server) string {
 }
 
 const linuxInstallScript = `#!/usr/bin/env bash
-# TmLens Agent 一键安装（Linux / macOS）
+# TmLens Agent 一键安装（仅 Linux）
 # 采集项与熔断阈值来自平台「Agent 配置」页的默认值
 set -euo pipefail
 BASE="%s"
 
 case "$(uname -s)" in
-  Linux)  OS=linux ;;
-  Darwin) OS=darwin ;;
-  *) echo "不支持的系统: $(uname -s)"; exit 1 ;;
+  Linux) OS=linux ;;
+  *) echo "仅支持 Linux，当前系统: $(uname -s)"; exit 1 ;;
 esac
 case "$(uname -m)" in
   x86_64|amd64) ARCH=amd64 ;;
@@ -267,56 +251,3 @@ echo ""
 echo "完成。稍后可在 TmLens 控制台「主机监控」看到该主机。"
 echo "常用命令：tmagent status 看状态 / tmagent restart 重启 / tmagent logs -f 看日志"
 `
-
-const windowsInstallScript = `# TmLens Agent 安装脚本（Windows，需管理员 PowerShell）
-# 采集项与熔断阈值来自平台「Agent 配置」页的默认值
-$ErrorActionPreference = "Stop"
-$Server = "%s"
-# 平台默认使用自签证书，Windows PowerShell 5.1 没有 -SkipCertificateCheck，
-# 这里直接放行证书校验（仅影响本脚本的下载与上报，Agent 自身也不校验自签证书）。
-[System.Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
-[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12
-
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $isAdmin) {
-  Write-Host "请以管理员身份运行 PowerShell（右键开始菜单 → 终端(管理员)）后重试。"
-  exit 1
-}
-
-$arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "amd64" }
-$dir = "C:\ProgramData\TmLens"
-New-Item -ItemType Directory -Force -Path $dir | Out-Null
-
-Write-Host "==> 下载 Agent (windows/$arch)"
-$exe = Join-Path $dir "loglens-agent.exe"
-Invoke-WebRequest -Uri "$Server/download/loglens-agent-windows-$arch.exe" -OutFile $exe -UseBasicParsing
-# 去掉浏览器/网络下载留下的「来自 Internet」标记，避免 SmartScreen / 杀软按下载文件拦截
-try { Unblock-File -Path $exe -ErrorAction SilentlyContinue } catch { }
-
-Write-Host "==> 写入配置"
-$json = @'
-%s
-'@
-Set-Content -Path (Join-Path $dir "agent.json") -Value $json -Encoding UTF8
-
-Write-Host "==> 注册计划任务（开机自启）"
-$argLine = '-config "' + (Join-Path $dir "agent.json") + '"'
-$action = New-ScheduledTaskAction -Execute $exe -Argument $argLine
-$trigger = New-ScheduledTaskTrigger -AtStartup
-$principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
-Register-ScheduledTask -TaskName LogLensAgent -Action $action -Trigger $trigger -Principal $principal -Force | Out-Null
-Start-ScheduledTask -TaskName LogLensAgent
-
-Write-Host "==> 生成命令行入口 tmagent"
-# 与 Linux 的 /usr/local/bin/tmagent 对齐：批处理转发所有参数
-$cmdPath = Join-Path $dir "tmagent.cmd"
-# 注意：模板由 fmt.Sprintf 渲染，批处理的参数占位符要写成「百分号 + 星号」并转义一次
-$cmdText = '@echo off' + [Environment]::NewLine + '"' + $exe + '" %%*'
-Set-Content -Path $cmdPath -Value $cmdText -Encoding ASCII
-
-Write-Host ""
-Write-Host "完成。请回到 TmLens 控制台确认主机已上线。"
-Write-Host "常用命令：$cmdPath status（把 $dir 加入 PATH 后可直接用 tmagent status）"
-`
-
-var _ = runtime.GOOS

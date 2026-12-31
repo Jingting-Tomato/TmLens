@@ -35,16 +35,8 @@ function cmpVer(a, b) {
 
 function agentCommands(host, origin) {
   const arch = /arm64|aarch64/i.test(host?.arch || '') ? 'arm64' : 'amd64'
-  const isWin = /windows/i.test(`${host?.os || ''} ${host?.os_name || ''}`)
-  if (isWin) {
-    return {
-      upgrade: `[Net.ServicePointManager]::ServerCertificateValidationCallback={$true}; Invoke-WebRequest -Uri "${origin}/download/loglens-agent-windows-${arch}.exe" -OutFile "$env:LOCALAPPDATA\\Temp\\loglens-agent.exe" -UseBasicParsing; Unblock-File "$env:LOCALAPPDATA\\Temp\\loglens-agent.exe" -ErrorAction SilentlyContinue; Copy-Item "$env:LOCALAPPDATA\\Temp\\loglens-agent.exe" "C:\\ProgramData\\TmLens\\loglens-agent.exe" -Force; Restart-ScheduledTask -TaskName LogLensAgent`,
-      uninstall: `Stop-ScheduledTask -TaskName LogLensAgent; Unregister-ScheduledTask -TaskName LogLensAgent -Confirm:$false; Remove-Item "C:\\ProgramData\\TmLens" -Recurse -Force`
-    }
-  }
-  const os = /darwin|mac/i.test(`${host?.os || ''} ${host?.os_name || ''}`) ? 'darwin' : 'linux'
   return {
-    upgrade: `curl -fsSLk ${origin}/download/loglens-agent-${os}-${arch} -o /tmp/loglens-agent && sudo install -m 0755 /tmp/loglens-agent /opt/loglens/bin/loglens-agent && sudo systemctl restart loglens-agent`,
+    upgrade: `curl -fsSLk ${origin}/download/loglens-agent-linux-${arch} -o /tmp/loglens-agent && sudo install -m 0755 /tmp/loglens-agent /opt/loglens/bin/loglens-agent && sudo systemctl restart loglens-agent`,
     uninstall: `sudo systemctl stop loglens-agent && sudo rm -f /etc/loglens/agent.json /opt/loglens/bin/loglens-agent && sudo systemctl disable loglens-agent`
   }
 }

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   Card, Row, Col, Tabs, Form, Input, InputNumber, Button, Space, Tag,
   Table, Select, Switch, Typography, App as AntApp, Alert,
@@ -10,18 +11,29 @@ import {
 } from '@ant-design/icons'
 import { api, fmtAgo } from '../api'
 import HelpTip from '../components/HelpTip'
+import AgentClient from './AgentClient'
 
 const { Text, Paragraph } = Typography
 
-// Agent 管理：平台级默认采集参数 + 熔断保护 + 在线主机批量运维（升级 / 重启 / 停止采集 / 卸载）。
+// Agent 管理：在线主机批量运维（升级 / 重启 / 停止采集 / 卸载）+ 默认配置 + 客户端下载与远程安装。
 // 从「平台管理 → Agent 配置」整体迁移到「收发配置 → Agent 管理」，能力与原页一致，
 // 新增的主机列表直接复用 /api/hosts（只取 mode=agent），批量动作走 /api/agent/batch。
 export default function AgentManage({ isAdmin }) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const raw = searchParams.get('sub')
+  const sub = ['hosts', 'config', 'client'].includes(raw) ? raw : 'hosts'
+  const setSub = (v) => {
+    const next = new URLSearchParams(searchParams)
+    next.set('sub', v)
+    setSearchParams(next, { replace: true })
+  }
   return (
     <Tabs className="ll-sub-tabs ll-agent-manage" size="small" type="card" style={{ marginTop: 4 }}
+      activeKey={sub} onChange={setSub}
       items={[
         { key: 'hosts', label: '在线主机', children: <AgentHostList isAdmin={isAdmin} /> },
-        { key: 'config', label: '默认配置', children: <AgentDefaults isAdmin={isAdmin} /> }
+        { key: 'config', label: '默认配置', children: <AgentDefaults isAdmin={isAdmin} /> },
+        { key: 'client', label: '客户端下载', children: <AgentClient /> }
       ]} />
   )
 }

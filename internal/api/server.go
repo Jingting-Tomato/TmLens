@@ -146,6 +146,7 @@ func (s *Server) Handler() http.Handler {
 	// Agent 默认配置：平台页保存后一键下发到所有 Agent
 	mux.HandleFunc("POST /api/agent/defaults/apply", wrap(s.handleAgentDefaultsApply))
 	mux.HandleFunc("POST /api/agent/batch", wrap(s.handleAgentBatch))
+	mux.HandleFunc("POST /api/agent/remote-install", wrap(s.handleAgentRemoteInstall))
 
 	mux.HandleFunc("GET /api/logs", wrap(s.handleLogs))
 	mux.HandleFunc("GET /api/logs/stats", wrap(s.handleLogStats))
@@ -376,9 +377,8 @@ func (s *Server) Handler() http.Handler {
 	// 资产标识库图标：<img> 带不了 token，文件名带时间戳不可枚举
 	mux.HandleFunc("GET /api/catalog/logo/{file}", s.handleCatalogLogoGet)
 
-	// ---- Agent 分发（公开）----
+	// ---- Agent 分发（公开，仅 Linux）----
 	mux.HandleFunc("GET /install-agent.sh", s.handleInstallScript)
-	mux.HandleFunc("GET /install-agent.ps1", s.handleInstallScriptPS1)
 	mux.HandleFunc("GET /download/{file}", s.handleDownload)
 
 	// ---- 前端静态资源 ----

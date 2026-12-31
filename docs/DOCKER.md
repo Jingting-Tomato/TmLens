@@ -1,6 +1,6 @@
 # TmLens Docker / 飞牛 fnOS 部署说明
 
-Docker 版本把服务端、前端、六平台 Agent 安装包以及所需的数据库镜像打包成一套编排，无需 systemd，数据落在宿主机目录中。
+Docker 版本把服务端、前端、Linux Agent 安装包以及所需的数据库镜像打包成一套编排，无需 systemd，数据落在宿主机目录中。
 
 ## 一、Docker Compose
 
@@ -43,7 +43,7 @@ for f in images/*.tar.gz; do docker load -i "$f"; done
 docker compose -f docker-compose.ch.yml up -d   # 或 docker compose up -d（轻量版）
 ```
 
-镜像内已包含服务端二进制和六个平台的 Agent 安装包（`/app/release`），平台页面里的「客户端下载」「主机升级」在容器中可直接使用。容器 / 飞牛版下，客户端一键安装命令与远程升级地址会自动使用宿主机直连端口（`https://<主机IP>:20443`），syslog 引导按宿主机对外映射端口展示（飞牛版 `5514`）。
+镜像内已包含服务端二进制和 Linux Agent 安装包（`/app/release`，x86_64 / ARM64），平台「Agent 管理 → 客户端下载」的一键远程安装与「主机升级」在容器中可直接使用。一键远程安装由平台 SSH 到目标 Linux 服务器执行，不向用户展示脚本文件；安装与升级地址自动使用宿主机直连端口（`https://<主机IP>:20443`），syslog 引导按宿主机对外映射端口展示（飞牛版 `5514`）。
 
 ### 4. 说明与限制
 
@@ -69,7 +69,7 @@ docker compose -f docker-compose.ch.yml up -d   # 或 docker compose up -d（轻
 
 | 镜像 | 用途 |
 | --- | --- |
-| `tmlens/tmlens:1.9.28` | 服务端 + Web 前端 + 六平台 Agent 安装包 |
+| `tmlens/tmlens:1.9.28` | 服务端 + Web 前端 + Linux Agent 安装包（x86_64 / ARM64） |
 | `postgres:16-alpine` | 管理数据库（配置、规则、资产、监控元数据） |
 | `clickhouse/clickhouse-server:24.8-alpine` | 日志数据库（默认启用 `LOGLENS_LOG_BACKEND=clickhouse`） |
 

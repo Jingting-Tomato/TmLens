@@ -885,13 +885,10 @@ export function GuideTab({ port = '514' }) {
   const installBlocks = [
     { id: 'linux', title: 'Linux（systemd）一键安装',
       code: `curl -fsSLk ${base}/install-agent.sh | sudo bash`,
-      tip: '自动识别 x86_64 / arm64，安装到 /opt/loglens 并注册开机自启；-k 用于跳过自签证书校验。' },
-    { id: 'win', title: 'Windows Server（管理员 PowerShell）',
-      code: `powershell -NoProfile -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::ServerCertificateValidationCallback={$true}; iex (iwr '${base}/install-agent.ps1' -UseBasicParsing).Content"`,
-      tip: '安装为计划任务并以 SYSTEM 运行，采集 Security / System / Application 事件日志；请在管理员 PowerShell 执行。' },
-    { id: 'manual', title: 'macOS / 手动安装',
+      tip: '自动识别 x86_64 / arm64，安装到 /opt/loglens 并注册开机自启；-k 用于跳过自签证书校验。也可在「Agent 管理 → 客户端下载」一键远程安装。' },
+    { id: 'manual', title: 'Linux 手动安装',
       code: `curl -fsSLk ${base}/download/loglens-agent-linux-amd64 -o loglens-agent\nchmod +x loglens-agent\nsudo ./loglens-agent -server ${base} -enroll-token ${token}`,
-      tip: 'macOS 请换成 loglens-agent-darwin-arm64（Apple Silicon）或 darwin-amd64。' },
+      tip: 'ARM64 服务器请换成 loglens-agent-linux-arm64。' },
     { id: 'push', title: '日志直推（curl 示例）',
       code: `curl -X POST ${base}/api/agent/logs \\\n  -H "X-Agent-Token: <主机 Agent Token>" \\\n  -H "Content-Type: application/json" \\\n  -d '{"lines":[{"source":"myapp","line":"2026-12-03T10:00:00Z myhost myapp[1]: hello"}]}'`,
       tip: '适合容器与自研应用，无需安装 Agent。' }
@@ -923,7 +920,7 @@ export function GuideTab({ port = '514' }) {
         四种采集方式，按需选择
         <HelpTip title="四种采集方式">
           <div style={{ lineHeight: 1.9 }}>
-            <b>1. Agent（推荐）</b>：单文件二进制，支持 Linux / Windows Server / macOS，采集 CPU、内存、磁盘、网卡接口、进程，并实时尾随系统日志。<br />
+            <b>1. Agent（推荐）</b>：仅提供 Linux 单文件二进制，采集 CPU、内存、磁盘、网卡接口、进程，并实时尾随系统日志。<br />
             <b>2. syslog 接收</b>：开放 {syslogPort}/UDP + {syslogPort}/TCP，交换机、防火墙、路由器、数据库、安全设备零安装直接推过来，走同一套解析链与告警规则。<br />
             <b>3. 日志直推</b>：任何系统可用 <code>curl -X POST /api/agent/logs</code> 携带 Agent Token 直接推送。<br />
             <b>4. 无 Agent（nmap）</b>：仅需网络可达，做存活探测、端口与服务指纹、MAC 厂商识别，适合资产盘点；在「资产管理 → 资产探测」里使用。
