@@ -15,6 +15,8 @@ CH_VER=24.8.14.39
 export GOFLAGS=-mod=mod
 export GOPROXY=${GOPROXY:-https://goproxy.cn,direct}
 export GOTOOLCHAIN=local
+# 服务端需兼容 alpine（musl）镜像，静态编译避免动态链接 glibc
+export CGO_ENABLED=0
 export DEBIAN_FRONTEND=noninteractive
 
 # shellcheck source=offline/scripts/common.sh

@@ -100,22 +100,27 @@ func (s *Server) handleAgentRemoteInstall(w http.ResponseWriter, r *http.Request
 	defer session.Close()
 
 	// 安装脚本由本平台提供，地址固定来自 publicBase（直连 HTTPS 端口），不接受用户输入拼接。
+	// 注意：sudo -S 要从 SSH 的 stdin 读密码，不能把脚本用管道喂给 sudo（否则 sudo 会把脚本首行当密码）。
+	// 先以普通用户下载到临时文件，再交给 sudo 执行，最后清理。
 	base := strings.ReplaceAll(publicBase(r), "'", "'\\''")
-	cmd := "curl -fsSLk '" + base + "/install-agent.sh' | "
+	sudo := ""
 	switch {
 	case user == "root":
-		cmd += "bash"
+		sudo = ""
 	case strings.TrimSpace(in.SudoPassword) != "":
-		cmd += "sudo -S -p '' bash"
+		sudo = "sudo -S -p '' "
 	default:
-		cmd += "sudo -n bash"
+		sudo = "sudo -n "
 	}
+	cmd := "f=$(mktemp /tmp/tmlens-install-XXXXXX.sh) && curl -fsSLk '" + base +
+		"/install-agent.sh' -o \"$f\" && " + sudo + "bash \"$f\"; rc=$?; rm -f \"$f\"; exit $rc"
 
 	stdin, err := session.StdinPipe()
 	if err != nil {
 		fail(w, http.StatusInternalServerError, "建立 SSH 输入通道失败")
 		return
 	}
+	defer stdin.Close()
 	var out bytes.Buffer
 	session.Stdout = &limitedWriter{buf: &out, max: 32 << 10}
 	session.Stderr = session.Stdout
@@ -129,7 +134,6 @@ func (s *Server) handleAgentRemoteInstall(w http.ResponseWriter, r *http.Request
 		if user != "root" && strings.TrimSpace(in.SudoPassword) != "" {
 			_, _ = stdin.Write([]byte(strings.TrimSpace(in.SudoPassword) + "\n"))
 		}
-		_ = stdin.Close()
 		done <- session.Wait()
 	}()
 

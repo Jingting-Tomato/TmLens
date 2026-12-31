@@ -5,6 +5,8 @@ cd /opt/loglens/src
 export GOPROXY=https://goproxy.cn,direct
 export GOTOOLCHAIN=local
 export GOFLAGS=-mod=mod
+# 服务端要跑在 alpine（musl）镜像里，必须静态编译，不能动态链接 glibc。
+export CGO_ENABLED=0
 
 echo "==> 1/3 构建前端"
 cd web
